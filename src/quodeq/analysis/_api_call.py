@@ -15,7 +15,7 @@ from typing import Any, TYPE_CHECKING
 import httpx
 import openai
 
-from quodeq.analysis._api_response import finish_call, repair_snippetless
+from quodeq.analysis._api_response import CallOutcome, finish_call, repair_snippetless
 from quodeq.analysis._api_schema import SYSTEM_PROMPT
 from quodeq.analysis._drop_stats import DropStatsCounter
 from quodeq.analysis.errors import (
@@ -245,8 +245,8 @@ def call_api(
     config: ApiRunnerConfig,
     *,
     client_factory: Callable[..., Any] | None = None,
-) -> tuple[list[dict], bool]:
-    """Call the LLM raw, validate each finding independently, return ``(findings, was_lossy)``.
+) -> CallOutcome:
+    """Call the LLM raw, validate each finding independently, return a ``CallOutcome``.
 
     ``was_lossy`` is True when we failed to REACH the model (network/timeout)
     or the response was truncated by the output budget (``finish_reason ==
@@ -285,7 +285,7 @@ def call_api(
             response = client.chat.completions.create(**create_kwargs)
         except (openai.OpenAIError, httpx.HTTPError) as exc:
             _handle_call_exception(exc, config, start)
-            return [], True
+            return CallOutcome([], was_lossy=True)
 
         choice = response.choices[0] if response.choices else None
         finish_reason = getattr(choice, "finish_reason", None)
