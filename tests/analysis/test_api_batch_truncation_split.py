@@ -1,8 +1,9 @@
-"""A batch whose answer was cut off by the output budget is sent again in
-smaller pieces instead of failing every file in it.
+"""A batch whose answer was cut off by the output budget is sent again --
+in smaller pieces, then with thinking allowed -- instead of failing every
+file in it.
 
 Driven through ``run_analysis`` down to a fake OpenAI client: each case
-decides which batches come back truncated and reads the calls made and the
+decides which calls come back truncated and reads the calls made and the
 file markers written.
 """
 from __future__ import annotations
@@ -20,15 +21,16 @@ from quodeq.shared import cancellation
 
 pytest.importorskip("openai", reason="requires the openai SDK")
 
-_OLLAMA = {"ollama": {"type": "api", "model": "m", "api_base": "http://localhost:11434/v1"}}
+_API_BASE = "http://localhost:11434/v1"
+_OFF, _LOW = "none", "low"
 _FILE_BYTES = 100
 
 
 class _FakeClient:
     """OpenAI-compatible stand-in whose answer to a batch is cut off when
-    *truncates* says so for the batch's file names."""
+    *truncates* says so for the batch's file names and thinking level."""
 
-    def __init__(self, truncates, calls: list[list[str]]):
+    def __init__(self, truncates, calls: list[tuple[list[str], str]]):
         self._truncates = truncates
         self._calls = calls
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
@@ -41,33 +43,40 @@ class _FakeClient:
 
     def _create(self, **kwargs):
         names = kwargs["messages"][-1]["content"].split()
-        self._calls.append(names)
-        reason = "length" if self._truncates(names) else "stop"
+        effort = kwargs["extra_body"]["reasoning_effort"]
+        self._calls.append((names, effort))
+        reason = "length" if self._truncates(names, effort) else "stop"
         msg = SimpleNamespace(content='{"findings": []}')
         return SimpleNamespace(choices=[SimpleNamespace(finish_reason=reason, message=msg)])
 
 
 def _run(tmp_path: Path, monkeypatch, count: int, files_per_batch: int, truncates):
     """Analyse *count* equally sized queued files (a dispatch call takes at
-    most three); returns ``(batches sent, {file: marker status})``."""
+    most three); returns ``(calls made, {file: marker status})``, each call
+    as ``(file names, thinking level)``.
+
+    The model is named after the test's directory: what one test learns
+    about a model must not reach the next.
+    """
     repo = tmp_path / "repo"
-    repo.mkdir()
+    repo.mkdir(exist_ok=True)
+    provider = {"ollama": {"type": "api", "model": tmp_path.name, "api_base": _API_BASE}}
     names = [f"f{i}.py" for i in range(count)]
     for name in names:
         (repo / name).write_text("x" * _FILE_BYTES)
     FileQueue(tmp_path / "q.json", names)
     monkeypatch.setenv("QUODEQ_MAX_API_PROMPT_CHARS", str(files_per_batch * _FILE_BYTES))
     jsonl = tmp_path / "e.jsonl"
-    calls: list[list[str]] = []
+    calls: list[tuple[list[str], str]] = []
 
     def prompt_of_names(*, source_files, **_kwargs):
         return " ".join(f.name for f in source_files)
 
     cfg = AnalysisConfig(
-        ai_cmd="ollama", ai_model="m", jsonl_file=jsonl, dimension="security",
+        ai_cmd="ollama", ai_model=tmp_path.name, jsonl_file=jsonl, dimension="security",
         queue_path=tmp_path / "q.json", max_files_per_agent=10, agent_id="a1",
     )
-    with patch("quodeq.analysis.subprocess.get_provider_configs", return_value=_OLLAMA), \
+    with patch("quodeq.analysis.subprocess.get_provider_configs", return_value=provider), \
          patch("quodeq.analysis._api_batch.assemble_api_prompt", side_effect=prompt_of_names), \
          patch("openai.OpenAI", side_effect=lambda **_kw: _FakeClient(truncates, calls)):
         run_analysis(repo, "unused", tmp_path / "s.stream", cfg)
@@ -76,19 +85,23 @@ def _run(tmp_path: Path, monkeypatch, count: int, files_per_batch: int, truncate
     return calls, markers
 
 
+def _batches(calls) -> list[list[str]]:
+    return [names for names, _ in calls]
+
+
 class TestTruncatedBatchesAreSplit:
     def test_clean_batches_are_sent_once(self, tmp_path, monkeypatch):
-        calls, markers = _run(tmp_path, monkeypatch, 3, 2, lambda names: False)
-        assert calls == [["f0.py", "f1.py"], ["f2.py"]]
+        calls, markers = _run(tmp_path, monkeypatch, 3, 2, lambda names, effort: False)
+        assert calls == [(["f0.py", "f1.py"], _OFF), (["f2.py"], _OFF)]
         assert markers == {"f0.py": "ok", "f1.py": "ok", "f2.py": "ok"}
 
     def test_truncated_batch_is_resent_as_two_halves(self, tmp_path, monkeypatch):
-        calls, _ = _run(tmp_path, monkeypatch, 3, 3, lambda names: len(names) == 3)
-        assert calls == [["f0.py", "f1.py", "f2.py"], ["f0.py"], ["f1.py", "f2.py"]]
+        calls, _ = _run(tmp_path, monkeypatch, 3, 3, lambda names, effort: len(names) == 3)
+        assert _batches(calls) == [["f0.py", "f1.py", "f2.py"], ["f0.py"], ["f1.py", "f2.py"]]
 
     def test_splits_down_to_single_files(self, tmp_path, monkeypatch):
-        calls, _ = _run(tmp_path, monkeypatch, 3, 3, lambda names: len(names) > 1)
-        assert calls == [
+        calls, _ = _run(tmp_path, monkeypatch, 3, 3, lambda names, effort: len(names) > 1)
+        assert _batches(calls) == [
             ["f0.py", "f1.py", "f2.py"],
             ["f0.py"],
             ["f1.py", "f2.py"],
@@ -97,7 +110,7 @@ class TestTruncatedBatchesAreSplit:
         ]
 
     def test_cancellation_stops_the_halves_too(self, tmp_path, monkeypatch):
-        def truncate_then_cancel(names):
+        def truncate_then_cancel(names, effort):
             cancellation.request_cancel("test")
             return True
 
@@ -105,19 +118,59 @@ class TestTruncatedBatchesAreSplit:
             calls, _ = _run(tmp_path, monkeypatch, 3, 3, truncate_then_cancel)
         finally:
             cancellation.reset()
-        assert calls == [["f0.py", "f1.py", "f2.py"]]
+        assert _batches(calls) == [["f0.py", "f1.py", "f2.py"]]
 
-
-class TestWhatASplitBatchRecords:
     def test_files_answered_after_a_split_are_ok_with_no_error_left_behind(
         self, tmp_path, monkeypatch,
     ):
         """The truncated attempt records nothing: an error marker there would
         count towards the failure breaker for files about to be sent again."""
-        _, markers = _run(tmp_path, monkeypatch, 3, 3, lambda names: len(names) == 3)
+        _, markers = _run(tmp_path, monkeypatch, 3, 3, lambda names, effort: len(names) == 3)
         assert markers == {"f0.py": "ok", "f1.py": "ok", "f2.py": "ok"}
 
-    def test_a_single_file_that_is_still_truncated_is_an_error(self, tmp_path, monkeypatch):
-        calls, markers = _run(tmp_path, monkeypatch, 2, 2, lambda names: "f0.py" in names)
-        assert calls == [["f0.py", "f1.py"], ["f0.py"], ["f1.py"]]
-        assert markers == {"f0.py": "error", "f1.py": "ok"}
+
+def _only_without_thinking(names, effort):
+    """A model that never finishes an answer with thinking off."""
+    return effort == _OFF
+
+
+class TestSingleFileIsRetriedWithThinking:
+    def test_truncated_single_file_is_sent_once_more_with_thinking(self, tmp_path, monkeypatch):
+        calls, markers = _run(tmp_path, monkeypatch, 1, 1, _only_without_thinking)
+        assert calls == [(["f0.py"], _OFF), (["f0.py"], _LOW)]
+        assert markers == {"f0.py": "ok"}
+
+    def test_thinking_stays_on_once_it_worked(self, tmp_path, monkeypatch):
+        """The files after the one that needed thinking are not sent with
+        thinking off first."""
+        calls, _ = _run(tmp_path, monkeypatch, 3, 1, _only_without_thinking)
+        assert calls == [
+            (["f0.py"], _OFF), (["f0.py"], _LOW), (["f1.py"], _LOW), (["f2.py"], _LOW),
+        ]
+
+    def test_the_next_dispatch_starts_with_thinking_on(self, tmp_path, monkeypatch):
+        """A dimension's files arrive a few per dispatch call; what one call
+        learned about the model carries over to the next."""
+        _run(tmp_path, monkeypatch, 1, 1, _only_without_thinking)
+        calls, _ = _run(tmp_path, monkeypatch, 1, 1, _only_without_thinking)
+        assert calls == [(["f0.py"], _LOW)]
+
+    def test_a_file_truncated_with_thinking_too_is_an_error_and_nothing_is_learned(
+        self, tmp_path, monkeypatch,
+    ):
+        calls, markers = _run(tmp_path, monkeypatch, 2, 1, lambda names, effort: True)
+        assert calls == [
+            (["f0.py"], _OFF), (["f0.py"], _LOW), (["f1.py"], _OFF), (["f1.py"], _LOW),
+        ]
+        assert markers == {"f0.py": "error", "f1.py": "error"}
+
+    def test_cancelled_run_skips_the_retry(self, tmp_path, monkeypatch):
+        def truncate_then_cancel(names, effort):
+            cancellation.request_cancel("test")
+            return True
+
+        try:
+            calls, _ = _run(tmp_path, monkeypatch, 1, 1, truncate_then_cancel)
+        finally:
+            cancellation.reset()
+        assert calls == [(["f0.py"], _OFF)]

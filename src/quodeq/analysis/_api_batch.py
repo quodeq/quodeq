@@ -25,6 +25,9 @@ from quodeq.analysis._api_source_gathering import (
     batch_files_by_size,
     gather_api_source_files,
 )
+from quodeq.analysis._api_thinking import (
+    apply_learned_thinking, remember_needs_thinking, with_thinking_allowed,
+)
 from quodeq.analysis._api_standards_text import (
     api_prompt_char_budget,
     load_standards_text,
@@ -107,12 +110,13 @@ def build_api_batch_context(
 
 def _dispatch_one_batch(
     batch: list[Path], ctx: _BatchContext, cfg: AnalysisConfig, api_config: ApiRunnerConfig,
+    *, defer_truncated: bool = False,
 ) -> bool:
     """Assemble the API prompt for one size-budgeted batch and dispatch it.
 
-    Returns True when the answer was truncated and nothing was recorded, so
-    the batch must be re-sent in smaller pieces (only possible for a batch
-    of more than one file).
+    Returns True when the answer was truncated by the output budget. With
+    *defer_truncated* nothing is recorded in that case and the caller sends
+    the files again; otherwise the files are marked as errors.
     """
     from quodeq.analysis import _api_runner
 
@@ -128,7 +132,7 @@ def _dispatch_one_batch(
     # POSIX-style separators: the rest of the pipeline assumes forward
     # slashes; backslashes on Windows would break those joins.
     rel_paths = [f.relative_to(ctx.work_dir).as_posix() for f in batch]
-    deferred = _api_runner.run_api_analysis(
+    truncated = _api_runner.run_api_analysis(
         request=_api_runner.ApiAnalysisRequest(
             prompt=api_prompt,
             jsonl_file=ctx.jsonl_file,
@@ -139,12 +143,12 @@ def _dispatch_one_batch(
             # None run_config (legacy callers) -> the API runner skips the cache write.
             run_config=cfg.run_config,
             dim_id=cfg.dimension,
-            retry_smaller_on_truncation=True,
+            defer_truncated=defer_truncated,
         ),
         config=api_config,
     )
-    # ``is True``: only the runner's explicit answer asks for a re-send.
-    return deferred is True
+    # ``is True``: only the runner's explicit answer counts as truncated.
+    return truncated is True
 
 
 def build_batch_api_config(
@@ -196,8 +200,12 @@ def dispatch_api_batches(
     call each, stopping as soon as the run is cancelled.
 
     A batch whose answer is truncated by the output budget is re-sent in two
-    halves, down to single files; see ``_requeue_in_halves``.
+    halves, down to single files; see ``_requeue_in_halves``. A single file
+    that is still truncated is sent once more with thinking allowed, and when
+    that answer is complete the model keeps thinking on; see ``_api_thinking``.
     """
+    api_config = apply_learned_thinking(api_config)
+    thinking_config = with_thinking_allowed(api_config)
     queue = deque(batch_files_by_size(ctx.source_files, api_prompt_char_budget(env)))
     while queue:
         # A cancelled run (signal, breaker, fatal provider error) must not
@@ -206,6 +214,21 @@ def dispatch_api_batches(
             _log.info("Cancellation requested -- stopping API batch dispatch")
             break
         batch = queue.popleft()
-        truncated = _dispatch_one_batch(batch, ctx, cfg, api_config)
-        if truncated and len(batch) > 1:
+        can_retry = len(batch) > 1 or thinking_config is not None
+        truncated = _dispatch_one_batch(batch, ctx, cfg, api_config, defer_truncated=can_retry)
+        if not (truncated and can_retry):
+            continue
+        if len(batch) > 1:
             _requeue_in_halves(batch, queue)
+        elif not cancellation.is_cancelled():
+            _log.info(
+                "Answer for %s was cut off by the output budget with thinking "
+                "off -- sending it once more with thinking allowed", batch[0].name,
+            )
+            if not _dispatch_one_batch(batch, ctx, cfg, thinking_config):
+                _log.info(
+                    "Model %s answers with thinking allowed -- keeping it on "
+                    "for the rest of this run", thinking_config.model,
+                )
+                remember_needs_thinking(thinking_config)
+                api_config, thinking_config = thinking_config, None
