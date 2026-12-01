@@ -225,7 +225,13 @@ def _handle_dispatch_result(
         if replayed_anything and cctx.jsonl.exists():
             return _parse_dim_jsonl(config, ctx, cctx)
         return None
-    return _parse_dim_jsonl(config, ctx, cctx)
+    parsed = _parse_dim_jsonl(config, ctx, cctx)
+    stopped_early = miss_evidence.exit_reason not in (None, ExitReason.DONE)
+    if parsed is not None and stopped_early:
+        # The findings file does not say why dispatch stopped; without this
+        # a dimension cut by the time limit is recorded as done.
+        parsed.exit_reason = miss_evidence.exit_reason
+    return parsed
 
 
 def _dispatch_misses_with_watchers(
