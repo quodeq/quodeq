@@ -41,14 +41,20 @@ def _label(kind: str) -> str:
 def check_hardcoded_secrets(
     sources: Iterable[tuple[str, str]], *, dimension: str,
 ) -> list[Judgment]:
-    """One violation per secret found in *sources* (``(file, text)`` pairs)."""
+    """One violation per line and kind of secret found in *sources*
+    (``(file, text)`` pairs): several keys of one kind on a line are one
+    finding, since the finding is located by its line."""
     out: list[Judgment] = []
     for file, text in sources:
         hits = find_secrets(text)
         if not hits:
             continue
         masked_lines = redact(text).split("\n")
+        reported: set[tuple[int, str]] = set()
         for hit in hits:
+            if (hit.line, hit.kind) in reported:
+                continue
+            reported.add((hit.line, hit.kind))
             snippet = masked_lines[hit.line - 1] if hit.line <= len(masked_lines) else ""
             out.append(critical(violation(
                 req=REQ, dimension=dimension, at=SourceLocation(file, hit.line),
