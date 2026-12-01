@@ -187,10 +187,10 @@ class ApiAnalysisRequest:
     source_file_paths: list[str] | None = None
     run_config: RunConfig | None = None
     dim_id: str | None = None
-    retry_smaller_on_truncation: bool = False
-    """Set by a caller that can re-send the files in smaller batches. A
-    truncated answer covering more than one file then writes nothing and
-    ``run_api_analysis`` returns True, leaving the files to that caller."""
+    defer_truncated: bool = False
+    """Set by a caller that will send the files again (in smaller batches,
+    or with thinking allowed). A truncated answer then writes nothing and
+    is left to that caller."""
 
 
 @dataclass(frozen=True)
@@ -218,17 +218,6 @@ def _call_model(
         return CallOutcome([], was_lossy=True), exc
 
 
-def _should_retry_smaller(request: ApiAnalysisRequest, outcome: CallOutcome) -> bool:
-    """True when a truncated answer should be dropped and its files re-sent
-    in smaller batches. One file cannot be made smaller, so a truncated
-    single-file call keeps the error-marker path."""
-    return (
-        outcome.truncated
-        and request.retry_smaller_on_truncation
-        and len(request.source_file_paths or ()) > 1
-    )
-
-
 def _enrich(
     request: ApiAnalysisRequest, findings: list[dict],
 ) -> tuple[list[dict], CompiledContext | None]:
@@ -252,9 +241,9 @@ def run_api_analysis(
 ) -> bool:
     """Call the LLM and write findings as JSONL evidence through ``FindingsRouter``.
 
-    Returns True when nothing was written because the answer was truncated
-    and the caller asked to re-send the files in smaller batches
-    (``request.retry_smaller_on_truncation``); False in every other case.
+    Returns True when the answer was truncated by the output budget. With
+    ``request.defer_truncated`` nothing is written in that case and the
+    caller sends the files again; otherwise they get error markers.
 
     Both the CLI/MCP and API paths write per-dim evidence through this one
     sink, which owns atomic writes, dedup/enrichment, and the
@@ -268,7 +257,7 @@ def run_api_analysis(
     contract.
     """
     outcome, fatal_exc = _call_model(request, config)
-    if _should_retry_smaller(request, outcome):
+    if outcome.truncated and request.defer_truncated:
         return True
     was_lossy = outcome.was_lossy
     findings, ctx = _enrich(request, outcome.findings)
@@ -290,4 +279,4 @@ def run_api_analysis(
         _mark_source_files_done(router, request.source_file_paths, was_lossy, fatal_exc)
     if fatal_exc is not None:
         raise fatal_exc
-    return False
+    return outcome.truncated

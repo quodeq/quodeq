@@ -17,6 +17,7 @@ import openai
 
 from quodeq.analysis._api_response import CallOutcome, finish_call, repair_snippetless
 from quodeq.analysis._api_schema import SYSTEM_PROMPT
+from quodeq.analysis._api_thinking import REASONING_OFF
 from quodeq.analysis._drop_stats import DropStatsCounter
 from quodeq.analysis.errors import (
     REASON_PAYMENT, REASON_QUOTA, FatalProviderError, classify_fatal_provider_message,
@@ -69,6 +70,7 @@ class ApiRunnerConfig:
     """QUODEQ_API_READ_TIMEOUT: a positive value replaces the read budget outright."""
     repair_enabled: bool = True
     """False (QUODEQ_DISABLE_FINDING_REPAIR) skips the snippet repair re-ask."""
+    reasoning_effort: str = REASONING_OFF  # thinking level sent with each call
     run_config: "RunConfig | None" = None
     """The run's RunConfig, so ``finish_call`` records drops on its shared
     drop counter. ``None`` (legacy/direct callers) falls back to the
@@ -163,14 +165,12 @@ def _build_create_kwargs(prompt: str, config: ApiRunnerConfig) -> tuple[dict, bo
     """Build the ``chat.completions.create`` kwargs; returns ``(kwargs, is_openai)``."""
     is_openai = _OPENAI_API_HOST in (config.api_base or "")
     extra_body: dict = {}
-    # Disable reasoning-mode thinking (Gemma 4, Qwen3); without it they burn
-    # 1000s of hidden tokens before the JSON and can loop past the read
-    # timeout. Ollama only honours `reasoning_effort` (it silently ignores
-    # `chat_template_kwargs` and top-level `think` on /v1); llama.cpp/vLLM
-    # style servers take `chat_template_kwargs`, so local providers get both.
-    extra_body["reasoning_effort"] = "none"
+    # Thinking is off unless the config raises it (see ``_api_thinking``).
+    # Ollama only honours `reasoning_effort` on /v1; llama.cpp/vLLM style
+    # servers take `chat_template_kwargs`, so local providers get both.
+    extra_body["reasoning_effort"] = config.reasoning_effort
     if not is_openai:
-        extra_body["chat_template_kwargs"] = {"enable_thinking": False}
+        extra_body["chat_template_kwargs"] = {"enable_thinking": config.reasoning_effort != REASONING_OFF}
     ctx_size = config.context_size
     if ctx_size > 0:
         # Kept for proxies (LiteLLM-style) that forward it to Ollama's native
