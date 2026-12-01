@@ -47,6 +47,9 @@ class CacheContext:
     files: list[str]
     classify: ClassifyResult
     jsonl: Path
+    # Files the provider can never send (API size cap, unreadable, symlink):
+    # outside ``files``, counted so coverage can show them.
+    excluded: int = 0
 
 
 def _invalidate_for_clean_scan(
@@ -101,7 +104,7 @@ def prepare_cache_context(
         cache = LocalFileBackend()
         ensure_cache_ready(cache.root)
     trust_model = resolve_trust_model(config.src) if config.src is not None else None
-    files, _ext, _excluded = list_source_files(config, dim_id)
+    files, _ext, excluded = list_source_files(config, dim_id)
     if not files:
         return None
 
@@ -111,4 +114,4 @@ def prepare_cache_context(
         _invalidate_for_clean_scan(dim_id, classify, cache, log=log)
     jsonl = dim_jsonl_path(config, dim_id)
     write_replayed_keys_sidecar(config, dim_id, classify.unconsolidated_hit_keys)
-    return CacheContext(cache, trust_model, files, classify, jsonl)
+    return CacheContext(cache, trust_model, files, classify, jsonl, excluded=len(excluded))

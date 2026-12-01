@@ -114,6 +114,7 @@ def _parse_dim_jsonl(
     if evidence is not None:
         _ok, evidence.files_failed = tally_evidence_markers(cctx.jsonl)
         evidence.files_total = len(cctx.files)
+        evidence.files_excluded = cctx.excluded
     return evidence
 
 

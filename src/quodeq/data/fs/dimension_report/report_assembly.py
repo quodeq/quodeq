@@ -24,7 +24,7 @@ from quodeq.data.fs.dimension_report.report_findings import build_principle_rows
 
 
 def _coverage_fields(evidence: dict) -> dict:
-    """``filesFailed`` and ``filesNotReached`` beside ``filesRead``.
+    """``filesFailed``, ``filesNotReached`` and ``filesExcluded`` beside ``filesRead``.
 
     Empty when the evidence carries no usable file counts (an evidence-only
     or dry-run dict), so the report never claims numbers it does not have.
@@ -34,10 +34,12 @@ def _coverage_fields(evidence: dict) -> dict:
         "files_total": total if total is not None else evidence.get("source_file_count"),
         "files_read": evidence.get("files_read", 0),
         "files_failed": evidence.get("files_failed", 0),
+        "files_excluded": evidence.get("files_excluded", 0),
     })
     if coverage is None:
         return {}
-    return {"filesFailed": coverage.files_failed, "filesNotReached": coverage.files_not_reached}
+    return {"filesFailed": coverage.files_failed, "filesNotReached": coverage.files_not_reached,
+            "filesExcluded": coverage.files_excluded}
 
 
 @dataclass

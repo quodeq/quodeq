@@ -22,12 +22,13 @@ def report_coverage(report: dict) -> str | None:
         "files_total": report.get("sourceFileCount"),
         "files_read": report.get("filesRead"),
         "files_failed": report.get("filesFailed") or 0,
+        "files_excluded": report.get("filesExcluded") or 0,
     })
     not_reached = report.get("filesNotReached")
     if coverage is not None and isinstance(not_reached, int) and not isinstance(not_reached, bool):
         # The report's own total: a diff run asks for fewer files than the project holds.
         coverage = Coverage(coverage.files_read + coverage.files_failed + not_reached,
-                            coverage.files_read, coverage.files_failed)
+                            coverage.files_read, coverage.files_failed, coverage.files_excluded)
     return format_coverage(coverage, report.get("exitReason")) if coverage is not None else None
 
 
