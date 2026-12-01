@@ -22,7 +22,8 @@ function renderSplit() {
   return view;
 }
 
-const columns = () => screen.getByTestId('split').style.gridTemplateColumns;
+// jsdom 31+ serializes `minmax(0, 1fr)` as `minmax(0px, 1fr)`, as browsers do; both are the same value.
+const columns = () => screen.getByTestId('split').style.gridTemplateColumns.replace('minmax(0px,', 'minmax(0,');
 const divider = () => screen.getByRole('slider', { name: t('violations.scopeResize') });
 function drag(toX, end = 'pointerup') {
   fireEvent.pointerDown(divider(), { clientX: 560 });
