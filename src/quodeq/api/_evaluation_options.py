@@ -90,6 +90,7 @@ def build_evaluation_options(payload: dict) -> EvaluationOptions:
         verify_findings=bool_flag(payload, "verifyFindings", True),
         max_subagents=limits.max_subagents,
         time_limit=limits.time_limit,
+        require_complete=bool_flag(payload, "requireComplete", False),
         clean_scan=flags.clean_scan,
         context_size=clamp(context_size, 0, _MAX_CONTEXT_SIZE),
         branch=payload.get("branch") or None,

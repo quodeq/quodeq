@@ -45,5 +45,5 @@ def test_evaluate_returns_the_run_exit_code(tmp_path: Path) -> None:
     import argparse
     from quodeq.cli_evaluation import finalize_run_evaluate
     run = _status(tmp_path, exit_reason="failure_streak")
-    args = argparse.Namespace(diff_from="main", evidence_only=False, sarif=None)
+    args = argparse.Namespace(diff_from="main", evidence_only=False, sarif=None, require_complete=False)
     assert finalize_run_evaluate(args, run / "evaluation", 0) == 4

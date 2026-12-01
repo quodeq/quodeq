@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from quodeq._cli_resolution import ResolvedInputs
+from quodeq._cli_env import resolve_require_complete
 from quodeq.cli_run_outcome import finish_run
 from quodeq.analysis.cache.consolidation import mark_run_consolidated
 from quodeq.analysis.diff_resolver import DiffResolveError
@@ -122,4 +123,4 @@ def finalize_run_evaluate(args: argparse.Namespace, evaluation_dir: Path, result
     # Only export SARIF on success and only when scored reports exist.
     if result == 0 and getattr(args, "sarif", None) and not no_scored_reports:
         write_sarif_if_requested(args, evaluation_dir)
-    return finish_run(evaluation_dir.parent, result)
+    return finish_run(evaluation_dir.parent, result, require_complete=resolve_require_complete(args))
