@@ -66,7 +66,11 @@ def _early_stop_reason(run_dir: Path) -> ExitReason | None:
     """
     dims = read_dimensions(run_dir).get("dimensions") or {}
     reasons = {d.get("exit_reason") for d in dims.values() if isinstance(d, dict)}
-    return next((r for r in (ExitReason.FAILURE_STREAK, ExitReason.TIME_LIMIT) if r in reasons), None)
+    if ExitReason.FAILURE_STREAK in reasons:
+        return ExitReason.FAILURE_STREAK
+    if ExitReason.TIME_LIMIT in reasons:
+        return ExitReason.TIME_LIMIT
+    return None
 
 
 class RunLifecycleContext:
