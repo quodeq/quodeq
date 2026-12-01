@@ -57,3 +57,13 @@ def test_the_api_option_reaches_the_subprocess_env():
     env = FsEvaluationMixin()._build_eval_env(options, env={})
     assert (options.require_complete, env["QUODEQ_REQUIRE_COMPLETE"]) == (True, "1")
     assert "QUODEQ_REQUIRE_COMPLETE" not in FsEvaluationMixin()._build_eval_env(EvaluationOptions(), env={})
+
+
+def test_a_run_with_only_excluded_files_left_passes(tmp_path: Path, monkeypatch, capsys) -> None:
+    monkeypatch.delenv("QUODEQ_REQUIRE_COMPLETE", raising=False)
+    coverage = {"files_total": 48, "files_read": 48, "files_failed": 0, "files_not_reached": 0, "files_excluded": 2}
+    (tmp_path / "status.json").write_text(json.dumps({"state": "done", "coverage": coverage}), encoding="utf-8")
+    (tmp_path / "dimensions.json").write_text(json.dumps({"dimensions": {
+        "security": {"state": "done", "coverage": coverage}}}), encoding="utf-8")
+    assert _finish(tmp_path, flag=True) == 0
+    assert "Coverage: 48 of 48 file analyses, 2 excluded" in capsys.readouterr().out

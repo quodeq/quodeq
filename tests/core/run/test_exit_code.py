@@ -60,3 +60,8 @@ def test_failed_files_alone_make_a_run_incomplete():
 
 def test_a_dimension_that_did_not_finish_makes_a_run_incomplete():
     assert is_incomplete(RunOutcome(None, {"security": {"state": "incomplete", "reason": "not_reached"}}))
+
+
+def test_excluded_files_alone_do_not_fail_require_complete():
+    """Files the provider can never send are shown, not counted as unread (a product call left open)."""
+    assert _code(None, _DONE, Coverage(48, 48, 0, 2), strict=True) == 0

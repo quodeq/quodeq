@@ -21,7 +21,7 @@ The dashboard is one subcommand of the `quodeq` CLI. The rest run headless: scri
 - `--dimensions` a comma-separated subset instead of all dimensions.
 - `--branch` and `--scope` analyze a branch (via a temporary worktree) or a subdirectory.
 - `--time-limit` total seconds for the run; 0 means unlimited. quodeq scores whatever finished in time.
-- `--require-complete` exit with 5 when the run leaves any file unread: cut by the time limit, files that failed, or dimensions not reached. For pipelines and experiments that must not accept a partial run. `QUODEQ_REQUIRE_COMPLETE=1` does the same.
+- `--require-complete` exit with 5 when the run leaves any file unread: cut by the time limit, files that failed, or dimensions not reached. For pipelines and experiments that must not accept a partial run. Files the provider can never send (over the size cap) are listed as excluded in the coverage line and do not count as unread. `QUODEQ_REQUIRE_COMPLETE=1` does the same.
 - `--clean-scan` ignore cached findings and re-analyze every file.
 - `--evidence-only` collect findings but skip scoring.
 - `--diff-from <ref>` analyze only the files changed since a git ref. Evidence only, no scores: grading part of a codebase would mislead.
