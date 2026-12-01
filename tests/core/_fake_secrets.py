@@ -17,3 +17,7 @@ PEM = (
     "-----END RSA " + "PRIVATE KEY-----"
 )
 GENERIC_VALUE = "q8Zr4" + "Lm2Vx9Tn6Wb3"
+WORDY_PASSWORD = "PurpleMonkey" + "Dishwasher!"
+DIGITLESS_TOKEN = "kXvQpLmZrT" + "bWcYdNfGhJ"
+WORDS_WITH_DIGITS = "shared-secret" + "-abc123"
+CREDENTIAL_URL = "postgres://admin:" + "hunter2hunter2@db.internal/app"

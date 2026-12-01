@@ -5,7 +5,8 @@ import pytest
 
 from quodeq.core.secret_scan import find_secrets, placeholder, redact
 from tests.core._fake_secrets import (
-    ANTHROPIC_KEY, AWS_KEY, GENERIC_VALUE, GITHUB_TOKEN, OPENAI_KEY, PEM,
+    ANTHROPIC_KEY, AWS_KEY, CREDENTIAL_URL, DIGITLESS_TOKEN, GENERIC_VALUE,
+    GITHUB_TOKEN, OPENAI_KEY, PEM, WORDS_WITH_DIGITS, WORDY_PASSWORD,
 )
 
 
@@ -31,6 +32,37 @@ def test_detects_each_kind(line, kind):
 ])
 def test_ignores_near_misses(line):
     assert find_secrets(line) == []
+
+
+@pytest.mark.parametrize("line", [
+    # The name says where a secret is or what it is called.
+    'GITHUB_ACCESS_TOKEN_URL = "https://github.com/login/oauth/access_token"',
+    'WEBVIEW_TOKEN_UA_PREFIX = "QuodeqWebviewToken/"',
+    f'"secretName": "{GENERIC_VALUE}"',
+    # The value is a reference: a URL, a path, a dotted identifier.
+    "const TOKEN = 'https://github.com/settings/tokens/new?scopes=repo';",
+    'secret = "/Users/secret/work/AnotherVeryLongProjectName"',
+    "  TOKEN_INVALID: 'apiError.tokenInvalid',",
+    "  TOKEN_SCOPE: 'apiError.tokenScope',",
+    "  MISSING_API_KEY: 'apiError.missingApiKey',",
+    "  PASSWORD_REQUIRED: 'apiError.passwordRequired',",
+    # The value is plain words, not something generated.
+    '_SECRET = "quodeq-sandbox-live-secret"',
+    "storageWith({ 'cc-omlx-api-key': 'sk-legacy-raw-value' })",
+])
+def test_ignores_quoted_values_that_are_not_secrets(line):
+    assert find_secrets(line) == []
+
+
+@pytest.mark.parametrize(("name", "value"), [
+    ("password", WORDY_PASSWORD),         # people choose passwords from words
+    ("api_token", DIGITLESS_TOKEN),       # generated, happens to have no digit
+    ("_TOKEN", WORDS_WITH_DIGITS),        # words with a generated tail
+    ("DATABASE_SECRET", CREDENTIAL_URL),  # a URL that carries credentials
+    ("token_value", GENERIC_VALUE),
+])
+def test_still_detects_quoted_secrets(name, value):
+    assert [h.kind for h in find_secrets(f'{name} = "{value}"')] == ["generic_secret"]
 
 
 @pytest.mark.parametrize("line", [
