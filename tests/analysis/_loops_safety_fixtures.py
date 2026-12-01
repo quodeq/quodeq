@@ -53,6 +53,7 @@ class _FakeEvidence:
     source_file_count: int = 10
     files_failed: int = 0
     files_total: int | None = None
+    files_excluded: int = 0
 
     def __post_init__(self) -> None:
         if self.principles is None:

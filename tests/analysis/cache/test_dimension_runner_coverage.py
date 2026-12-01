@@ -66,13 +66,14 @@ def _run(config, cache, dispatcher):
 
 
 def test_a_file_over_the_api_size_cap_is_not_counted_as_not_reached(tmp_path, cache, api_provider):
-    """The provider can never send it, so it is outside the total: the run reads 2 of 2, not 2 of 3."""
+    """The provider can never send it, so it is outside the total: the run reads 2 of 2, not 2 of 3,
+    and the file is counted as excluded so the skip is visible."""
     from tests.analysis._api_size_cap_dispatch_helpers import CAP
     config, _src = _setup(tmp_path, {"a.py": "x", "b.py": "y", "big.py": "z" * (CAP + 1)})
     dispatcher = _ReadsEverything()
     ev = _run(config, cache, dispatcher)
     assert dispatcher.files == {"a.py", "b.py"}
-    assert evidence_coverage(ev) == Coverage(files_total=2, files_read=2)
+    assert evidence_coverage(ev) == Coverage(files_total=2, files_read=2, files_excluded=1)
 
 
 def test_a_dimension_served_from_the_cache_reads_all_of_all(tmp_path, cache):

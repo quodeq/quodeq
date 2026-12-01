@@ -18,7 +18,8 @@ def test_a_dimension_that_read_every_file_is_complete():
 def test_the_wire_shape_round_trips():
     coverage = Coverage(files_total=50, files_read=15, files_failed=5)
     wire = coverage.to_dict()
-    assert wire == {"files_total": 50, "files_read": 15, "files_failed": 5, "files_not_reached": 30}
+    assert wire == {"files_total": 50, "files_read": 15, "files_failed": 5, "files_not_reached": 30,
+                    "files_excluded": 0}
     assert Coverage.from_dict(wire) == coverage
 
 
@@ -53,3 +54,22 @@ def test_the_summary_counts_failed_files():
 
 def test_a_complete_run_reads_all_of_all():
     assert format_coverage(Coverage(50, 50), None) == "50 of 50 files"
+
+
+def test_excluded_files_sit_outside_the_total_and_leave_it_complete():
+    coverage = Coverage(files_total=48, files_read=48, files_excluded=2)
+    assert (coverage.complete, coverage.files_not_reached) == (True, 0)
+
+
+def test_a_record_written_before_excluded_existed_reads_zero():
+    old = {"files_total": 50, "files_read": 50, "files_failed": 0, "files_not_reached": 0}
+    assert Coverage.from_dict(old).files_excluded == 0
+
+
+def test_the_run_sums_excluded_files():
+    assert run_coverage([Coverage(48, 48, 0, 2), Coverage(48, 40, 0, 2)]).files_excluded == 4
+
+
+def test_the_summary_names_excluded_files_only_when_there_are_some():
+    assert format_coverage(Coverage(48, 48, 0, 2)) == "48 of 48 files, 2 excluded"
+    assert format_coverage(Coverage(48, 15, 1, 2), "time_limit") == "15 of 48 files, 1 failed, 2 excluded, time limit"

@@ -170,6 +170,8 @@ class Evidence:
     # Files this dimension was asked to analyse. None means the whole
     # project (source_file_count); a diff run asks for the changed files only.
     files_total: int | None = None
+    # Files the provider can never send (size cap), outside files_total.
+    files_excluded: int = 0
     # Source lines in the project, recorded beside source_file_count as history
     # for a later denominator study. Never read by scoring.
     source_line_count: int | None = None
@@ -206,6 +208,7 @@ def evidence_coverage(evidence: Evidence) -> Coverage | None:
     total = evidence.files_total if evidence.files_total is not None else evidence.source_file_count
     coverage = Coverage.from_dict({
         "files_total": total, "files_read": evidence.files_read, "files_failed": evidence.files_failed,
+        "files_excluded": evidence.files_excluded,
     })
     return coverage if coverage is not None and coverage.files_total > 0 else None
 
@@ -235,6 +238,7 @@ def evidence_to_scoring_dict(evidence: Evidence) -> dict:
         "files_read": evidence.files_read,
         "files_failed": evidence.files_failed,
         "files_total": evidence.files_total,
+        "files_excluded": evidence.files_excluded,
         "coverage_pct": evidence.coverage_pct,
         "quarantined_count": evidence.quarantined_count,
         "exit_reason": evidence.exit_reason,
