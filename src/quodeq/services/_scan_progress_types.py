@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from quodeq.core.run.coverage import Coverage
 from quodeq.core.run.dimensions import DimState
 from quodeq.services._live_tally_memo import LiveTallyMemo
 
@@ -43,6 +44,22 @@ class ProgressContext:
     tally_findings: bool = True
 
 
+@dataclass(frozen=True)
+class CoverageProgress:
+    """A stored coverage record (core/run/coverage.py) as the progress API sends it."""
+
+    files_total: int
+    files_read: int
+    files_failed: int
+    files_not_reached: int
+
+    @classmethod
+    def from_record(cls, raw: object) -> "CoverageProgress | None":
+        """Validate a dimensions.json / status.json record; None when absent or malformed."""
+        coverage = Coverage.from_dict(raw)
+        return cls(**coverage.to_dict()) if coverage is not None else None
+
+
 @dataclass
 class DimProgress:
     id: str
@@ -60,6 +77,8 @@ class DimProgress:
     files_cached: int | None = None        # files already analyzed in previous runs
     files_project_total: int | None = None  # all dispatchable source files for this dim
     files_excluded: int | None = None       # files the provider can never dispatch (size cap)
+    # Files read, failed and never reached, recorded when the dimension finished.
+    coverage: CoverageProgress | None = None
 
 
 @dataclass
@@ -78,3 +97,6 @@ class ScanProgress:
     # only that it did.
     exit_reason: str | None = None
     dimensions: list[DimProgress] = field(default_factory=list)
+    # The run's file counts summed over its dimensions, from status.json once
+    # the run has ended (see core/run/coverage.py).
+    coverage: CoverageProgress | None = None

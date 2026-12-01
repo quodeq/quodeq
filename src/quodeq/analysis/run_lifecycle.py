@@ -33,6 +33,7 @@ from typing import Any
 
 from quodeq.shared import cancellation
 from quodeq.analysis.errors import provider_exit_reason
+from quodeq.core.run.coverage import Coverage, run_coverage
 from quodeq.core.run.exit_reason import ExitReason
 from quodeq.core.run.origin import RunOrigin
 from quodeq.shared.resource_sampler import ResourceSampler
@@ -71,6 +72,15 @@ def _early_stop_reason(run_dir: Path) -> ExitReason | None:
     if ExitReason.TIME_LIMIT in reasons:
         return ExitReason.TIME_LIMIT
     return None
+
+
+def _run_coverage(run_dir: Path) -> Coverage | None:
+    """The run's file counts, summed from the per-dimension records."""
+    dims = read_dimensions(run_dir).get("dimensions") or {}
+    return run_coverage(
+        Coverage.from_dict(d.get("coverage")) if isinstance(d, dict) else None
+        for d in dims.values()
+    )
 
 
 class RunLifecycleContext:
@@ -195,6 +205,7 @@ class RunLifecycleContext:
         self._heartbeat.stop()
         self._resources.stop()
         if self._current_state not in TERMINAL_STATES:
+            self._status.coverage = _run_coverage(self._run_dir)
             self._record_exit(exc_type, exc_value)
         self._signals.restore()
         self._atexit.deregister()

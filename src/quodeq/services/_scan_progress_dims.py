@@ -18,7 +18,7 @@ from quodeq.core.evidence.req_mapping import build_principle_resolver
 from quodeq.core.run.dimensions import DimState
 from quodeq.services._live_tally_memo import LiveTallyMemo
 from quodeq.services._scan_progress_elapsed import dim_elapsed_s
-from quodeq.services._scan_progress_types import DimProgress, ProgressContext
+from quodeq.services._scan_progress_types import CoverageProgress, DimProgress, ProgressContext
 from quodeq.services.wiring import (
     DEFAULT_LIVE_TALLY_MEMO,
     FindingTally,
@@ -243,5 +243,6 @@ def build_dim_progress(
         suppressed=tally.suppressed,
         quarantined=tally.quarantined,
         exit_reason=_dim_exit_reason(record),
+        coverage=CoverageProgress.from_record(record.get("coverage")) if isinstance(record, dict) else None,
         **measurements,
     )

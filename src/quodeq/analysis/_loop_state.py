@@ -15,6 +15,7 @@ from quodeq.analysis.errors import (
 )
 from quodeq.core.observability import NULL_LOG, LogSink
 from quodeq.shared import cancellation
+from quodeq.core.run.coverage import Coverage
 from quodeq.core.run.dimensions import DimState, IllegalDimTransitionError
 from quodeq.data.fs.dimensions_state_store import write_dim_state
 
@@ -24,12 +25,14 @@ class DimTransition:
     """Target dim state plus the reason fields ``write_dim_state`` records.
 
     ``reason`` explains an INCOMPLETE transition; ``exit_reason`` qualifies a
-    DONE one. Both are optional and never used together.
+    DONE one. Both are optional and never used together. ``coverage`` goes
+    with a DONE one: the files the dimension read, failed and never reached.
     """
 
     state: DimState
     reason: str | None = None
     exit_reason: str | None = None
+    coverage: Coverage | None = None
 
 
 def safe_write_dim_state(
@@ -56,6 +59,7 @@ def safe_write_dim_state(
         writer(
             run_dir, dim, transition.state,
             reason=transition.reason, exit_reason=transition.exit_reason,
+            coverage=transition.coverage,
         )
     except IllegalDimTransitionError as exc:
         log.warning(f"[loop] dim-state transition rejected: {exc}")

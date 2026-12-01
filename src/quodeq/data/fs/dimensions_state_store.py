@@ -11,6 +11,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+from quodeq.core.run.coverage import Coverage
 from quodeq.core.run.dimensions import (  # noqa: F401 — re-exported API
     FILENAME,
     SCHEMA_VERSION,
@@ -43,6 +44,7 @@ def read_dimensions(run_dir: Path) -> dict[str, Any]:
 def _apply_state_transition(
     entry: dict[str, Any], state: DimState,
     *, reason: str | None = None, exit_reason: str | None = None,
+    coverage: Coverage | None = None,
 ) -> dict[str, Any]:
     """Return *entry* updated for the RUNNING/DONE/INCOMPLETE transition.
 
@@ -56,6 +58,8 @@ def _apply_state_transition(
         entry["completed_at"] = utc_now_iso(timespec=ISO_SECONDS)
         if exit_reason is not None:
             entry["exit_reason"] = exit_reason
+        if coverage is not None:
+            entry["coverage"] = coverage.to_dict()
     elif state == DimState.INCOMPLETE:
         entry["interrupted_at"] = utc_now_iso(timespec=ISO_SECONDS)
         if reason:
@@ -66,6 +70,7 @@ def _apply_state_transition(
 def write_dim_state(
     run_dir: Path, dimension: str, state: DimState,
     *, reason: str | None = None, exit_reason: str | None = None,
+    coverage: Coverage | None = None,
 ) -> None:
     """Transition *dimension* to *state* atomically.
 
@@ -76,6 +81,7 @@ def write_dim_state(
     Optional ``exit_reason`` attaches to the per-dim record on DONE, e.g.
     "done", "time_limit", "failure_streak", "cancelled", "error". The UI
     treats anything other than "done" as a partial-coverage signal.
+    Optional ``coverage`` attaches the dimension's file counts on DONE.
 
     Each transition merges into the existing record instead of replacing
     it, so ``started_at`` (stamped on RUNNING) survives the DONE/INCOMPLETE
@@ -98,7 +104,7 @@ def write_dim_state(
             validate_dim_transition(dimension, prev, state)
         entry: dict[str, Any] = dict(existing) if isinstance(existing, dict) else {}
         data["dimensions"][dimension] = _apply_state_transition(
-            entry, state, reason=reason, exit_reason=exit_reason,
+            entry, state, reason=reason, exit_reason=exit_reason, coverage=coverage,
         )
         data["schema_version"] = SCHEMA_VERSION
 

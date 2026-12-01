@@ -7,6 +7,7 @@ from quodeq.core.scoring.constants import MAX_SCORE
 from quodeq.core.scoring.projector_scoring import GRADE_ALGO_VERSION
 from quodeq.core.types import ScoringResult
 from quodeq.core.evidence.model import Evidence, violations_per_100_files
+from quodeq.core.run.coverage import Coverage
 from quodeq.data.fs.dimension_report._report_taxonomy import unmapped_types
 
 from quodeq.data.fs.dimension_report.report_constants import (
@@ -20,6 +21,23 @@ from quodeq.data.fs.dimension_report.report_scoring import (
     grade_from_score,
 )
 from quodeq.data.fs.dimension_report.report_findings import build_principle_rows
+
+
+def _coverage_fields(evidence: dict) -> dict:
+    """``filesFailed`` and ``filesNotReached`` beside ``filesRead``.
+
+    Empty when the evidence carries no usable file counts (an evidence-only
+    or dry-run dict), so the report never claims numbers it does not have.
+    """
+    total = evidence.get("files_total")
+    coverage = Coverage.from_dict({
+        "files_total": total if total is not None else evidence.get("source_file_count"),
+        "files_read": evidence.get("files_read", 0),
+        "files_failed": evidence.get("files_failed", 0),
+    })
+    if coverage is None:
+        return {}
+    return {"filesFailed": coverage.files_failed, "filesNotReached": coverage.files_not_reached}
 
 
 @dataclass
@@ -49,6 +67,7 @@ def assemble_report_dict(data: ReportData) -> dict:
         "sourceFileCount": data.evidence.get("source_file_count"),
         "sourceLineCount": data.evidence.get("source_line_count"),
         "filesRead": data.evidence.get("files_read", 0),
+        **_coverage_fields(data.evidence),
         "coveragePct": data.evidence.get("coverage_pct", 0.0),
         # Trust metadata, not a findings bucket: how many findings never reached
         # scoring because they named a principle outside the standard.
