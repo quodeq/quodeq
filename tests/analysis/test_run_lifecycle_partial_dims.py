@@ -96,3 +96,30 @@ def test_a_dimension_cut_by_its_time_slice_marks_the_run_time_limited(tmp_path: 
     status = read_status(tmp_path)
     assert status["state"] == "done"
     assert status["exit_reason"] == "time_limit"
+
+
+def test_a_dimension_stopped_by_failures_marks_the_run(tmp_path: Path) -> None:
+    """A dimension the breaker ended after partial work leaves a partial run.
+
+    inkling-2-mini at high effort, 2026-12-01: one file analysed, five
+    failed, and the run read ``done`` with no reason.
+    """
+    with RunLifecycleContext(run_dir=tmp_path, job_id="j1", dimensions=["security"]) as lifecycle:
+        write_dim_state(tmp_path, "security", DimState.RUNNING)
+        write_dim_state(tmp_path, "security", DimState.DONE, exit_reason="failure_streak")
+        lifecycle.transition_to_finalizing()
+
+    status = read_status(tmp_path)
+    assert status["state"] == "done"
+    assert status["exit_reason"] == "failure_streak"
+
+
+def test_failures_outrank_the_time_limit_as_the_run_reason(tmp_path: Path) -> None:
+    """Running out of time is the user's setting; a failing model is a warning."""
+    with RunLifecycleContext(run_dir=tmp_path, job_id="j1", dimensions=["security", "usability"]) as lifecycle:
+        for dim, reason in (("security", "time_limit"), ("usability", "failure_streak")):
+            write_dim_state(tmp_path, dim, DimState.RUNNING)
+            write_dim_state(tmp_path, dim, DimState.DONE, exit_reason=reason)
+        lifecycle.transition_to_finalizing()
+
+    assert read_status(tmp_path)["exit_reason"] == "failure_streak"

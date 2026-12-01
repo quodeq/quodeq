@@ -52,8 +52,8 @@ _CREDENTIAL_NAME = r"""
 # A quoted literal assigned to a credential-looking name:
 #   password = "..."   "apiKey": "..."   SECRET_TOKEN := '...'
 _KEYWORD_ASSIGNMENT = re.compile(
-    r"(?ix)" + _CREDENTIAL_NAME + r"""
-    [a-z0-9_.\-]*["']?
+    r"(?ix)(?P<key>" + _CREDENTIAL_NAME + r"""
+    [a-z0-9_.\-]*)["']?
     \s*(?::=|=>|=|:)\s*
     (?P<q>["'`])(?P<value>[^"'`\s]{16,})(?P=q)
     """
@@ -88,6 +88,21 @@ _NAMING_KEY = re.compile(
 _MIN_BARE_DIGITS = 3
 _WORD_RUN = re.compile(r"[a-z]{6,}|[A-Z]{6,}")
 _HEX_LETTERS = frozenset("abcdefABCDEF")
+# A quoted value that points at something instead of being a secret: a URL
+# (unless it carries credentials before an "@"), a filesystem path, or a
+# dotted identifier such as a translation key.
+_REFERENCE_VALUE = re.compile(
+    r"""(?x)
+    [A-Za-z][A-Za-z0-9+.\-]*://[^@]*\Z
+    | (?:~|\.{1,2})?/[^/]+/.*\Z
+    | [A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+\Z
+    """
+)
+# People choose passwords from words; tokens, keys and secrets are generated.
+_PASSWORD_KEY = re.compile(r"(?i)passw(?:or)?d|pwd")
+# A value with no digit and a run of this many lower-case letters reads as
+# words (a label, a slug, a placeholder), not as something generated.
+_PLAIN_WORD = re.compile(r"[a-z]{5,}")
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,8 +127,18 @@ def entropy(value: str) -> float:
     return -sum(c / n * math.log2(c / n) for c in Counter(value).values())
 
 
-def _is_generic_secret(value: str) -> bool:
+def _reads_as_words(value: str) -> bool:
+    return not any(c.isdigit() for c in value) and bool(_PLAIN_WORD.search(value))
+
+
+def _is_generic_secret(key: str, value: str) -> bool:
+    """Whether a quoted *value* assigned to the credential-named *key* is a
+    secret, and not a name, a reference or plain words."""
     if any(marker in value for marker in _INDIRECTION_MARKERS):
+        return False
+    if _NAMING_KEY.search(key) or _REFERENCE_VALUE.match(value):
+        return False
+    if not _PASSWORD_KEY.search(key) and _reads_as_words(value):
         return False
     return entropy(value) >= _MIN_GENERIC_ENTROPY
 
@@ -142,7 +167,7 @@ def find_secrets(text: str, *, unquoted: bool = True) -> list[SecretHit]:
         for m in pattern.finditer(text):
             claim(m.start(), m.end(), kind)
     for m in _KEYWORD_ASSIGNMENT.finditer(text):
-        if _is_generic_secret(m.group(_VALUE)):
+        if _is_generic_secret(m.group(_KEY), m.group(_VALUE)):
             claim(m.start(_VALUE), m.end(_VALUE), "generic_secret")
     for m in _BARE_ASSIGNMENT.finditer(text) if unquoted else ():
         if _is_bare_secret(m.group(_KEY), m.group(_VALUE)):
