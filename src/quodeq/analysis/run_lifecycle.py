@@ -56,14 +56,17 @@ from quodeq.data.fs.run_status_store import write_status
 _logger = logging.getLogger(__name__)
 
 
-def _any_dim_time_limited(run_dir: Path) -> bool:
-    """A dimension ran out of its slice of the time budget with files left.
+def _early_stop_reason(run_dir: Path) -> ExitReason | None:
+    """Why a dimension stopped with files left, when one did.
 
-    The run can still end before its own deadline, so only the per-dim
-    records say the results are partial.
+    The run can still end cleanly and before its own deadline, so only the
+    per-dim records say the results are partial. A model that kept failing
+    outranks a spent time budget: the first is a warning, the second is the
+    user's own setting.
     """
     dims = read_dimensions(run_dir).get("dimensions") or {}
-    return any(isinstance(d, dict) and d.get("exit_reason") == ExitReason.TIME_LIMIT for d in dims.values())
+    reasons = {d.get("exit_reason") for d in dims.values() if isinstance(d, dict)}
+    return next((r for r in (ExitReason.FAILURE_STREAK, ExitReason.TIME_LIMIT) if r in reasons), None)
 
 
 class RunLifecycleContext:
@@ -145,7 +148,7 @@ class RunLifecycleContext:
             RunState.DONE,
             exit_reason=self._pending_exit_reason
             or ("incomplete_dimensions" if skipped else None)
-            or (ExitReason.TIME_LIMIT if _any_dim_time_limited(self._run_dir) else None),
+            or _early_stop_reason(self._run_dir),
         )
 
     def _exit_system_exit(self) -> None:
