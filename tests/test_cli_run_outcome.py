@@ -26,3 +26,15 @@ def test_a_complete_run_reads_all_of_all(tmp_path: Path) -> None:
 
 def test_no_line_without_a_coverage_record(tmp_path: Path) -> None:
     assert run_coverage_line(_status(tmp_path)) is None
+
+
+def test_the_run_line_names_excluded_files(tmp_path: Path) -> None:
+    run = _status(tmp_path, exit_reason=None, coverage={
+        "files_total": 96, "files_read": 96, "files_failed": 0, "files_not_reached": 0, "files_excluded": 4})
+    assert run_coverage_line(run) == "Coverage: 96 of 96 file analyses, 4 excluded"
+
+
+def test_the_dimension_line_names_excluded_files() -> None:
+    from quodeq.cli_run_outcome import report_coverage
+    report = {"sourceFileCount": 48, "filesRead": 48, "filesFailed": 0, "filesNotReached": 0, "filesExcluded": 2}
+    assert report_coverage(report) == "48 of 48 files, 2 excluded"

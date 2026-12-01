@@ -52,6 +52,7 @@ class CoverageProgress:
     files_read: int
     files_failed: int
     files_not_reached: int
+    files_excluded: int
 
     @classmethod
     def from_record(cls, raw: object) -> "CoverageProgress | None":

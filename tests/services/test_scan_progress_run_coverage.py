@@ -7,7 +7,7 @@ from pathlib import Path
 from quodeq.services.scan_progress import build_scan_progress
 from quodeq.shared.serialization import to_camel_dict
 
-_COVERAGE = {"files_total": 50, "files_read": 15, "files_failed": 5, "files_not_reached": 30}
+_COVERAGE = {"files_total": 50, "files_read": 15, "files_failed": 5, "files_not_reached": 30, "files_excluded": 2}
 
 
 def _progress(tmp_path: Path, run_coverage: object) -> dict:
@@ -30,6 +30,7 @@ def test_the_progress_carries_run_and_dimension_coverage(tmp_path: Path) -> None
     security = next(d for d in progress["dimensions"] if d["id"] == "security")
     assert progress["coverage"]["filesNotReached"] == 30
     assert security["coverage"]["filesFailed"] == 5
+    assert (progress["coverage"]["filesExcluded"], security["coverage"]["filesExcluded"]) == (2, 2)
 
 
 def test_a_run_without_coverage_reports_none(tmp_path: Path) -> None:

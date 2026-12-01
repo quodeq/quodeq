@@ -21,7 +21,11 @@ _REASON_LABELS: dict[str, str] = {
     "incomplete_dimensions": "dimensions not reached",
 }
 
-_FIELDS = ("files_total", "files_read", "files_failed")
+# Fields in constructor order, with the value a record that lacks one reads
+# as: the totals are required; files_excluded came later and defaults to 0.
+_FIELDS: dict[str, int | None] = {
+    "files_total": None, "files_read": None, "files_failed": None, "files_excluded": 0,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,12 +34,15 @@ class Coverage:
 
     ``files_read`` are files whose analysis reached the report, cached ones
     included; ``files_failed`` were sent to the model and came back as
-    errors; the rest were never reached.
+    errors; the rest were never reached. ``files_excluded`` sit outside
+    ``files_total``: the provider can never send them (API size cap), so
+    they neither count as unread nor make the coverage incomplete.
     """
 
     files_total: int
     files_read: int
     files_failed: int = 0
+    files_excluded: int = 0
 
     @property
     def files_not_reached(self) -> int:
@@ -52,6 +59,7 @@ class Coverage:
             files_total=self.files_total + other.files_total,
             files_read=self.files_read + other.files_read,
             files_failed=self.files_failed + other.files_failed,
+            files_excluded=self.files_excluded + other.files_excluded,
         )
 
     def to_dict(self) -> dict[str, int]:
@@ -61,14 +69,18 @@ class Coverage:
             "files_read": self.files_read,
             "files_failed": self.files_failed,
             "files_not_reached": self.files_not_reached,
+            "files_excluded": self.files_excluded,
         }
 
     @classmethod
     def from_dict(cls, raw: Any) -> Coverage | None:
-        """Rebuild from ``to_dict`` output; None when *raw* is not a usable record."""
+        """Rebuild from ``to_dict`` output; None when *raw* is not a usable record.
+
+        A record written before ``files_excluded`` existed reads it as 0.
+        """
         if not isinstance(raw, Mapping):
             return None
-        values = [raw.get(key) for key in _FIELDS]
+        values = [raw.get(key, default) for key, default in _FIELDS.items()]
         if not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in values):
             return None
         return cls(*values)
@@ -104,6 +116,8 @@ def format_coverage(coverage: Coverage, exit_reason: str | None = None, *, unit:
     parts = [f"{coverage.files_read} of {coverage.files_total} {unit}"]
     if coverage.files_failed:
         parts.append(f"{coverage.files_failed} failed")
+    if coverage.files_excluded:
+        parts.append(f"{coverage.files_excluded} excluded")
     label = reason_label(exit_reason) if not coverage.complete else None
     if label:
         parts.append(label)
