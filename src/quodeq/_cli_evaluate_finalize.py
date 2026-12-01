@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from quodeq._cli_resolution import ResolvedInputs
-from quodeq.cli_run_outcome import print_run_coverage
+from quodeq.cli_run_outcome import finish_run
 from quodeq.analysis.cache.consolidation import mark_run_consolidated
 from quodeq.analysis.diff_resolver import DiffResolveError
 from quodeq.shared.fault_isolation import run_isolated
@@ -107,7 +107,8 @@ def _consolidate_run_cache(evaluation_dir: Path) -> None:
 
 def finalize_run_evaluate(args: argparse.Namespace, evaluation_dir: Path, result: int) -> int:
     """Fail-soft consolidation + SARIF export, run OUTSIDE the run lifecycle
-    (already closed) so a failure here can never flip the run state."""
+    (already closed) so a failure here can never flip the run state; then
+    the coverage line and the exit code the finished run maps to."""
     # --diff-from / --evidence-only produce no scored reports: nothing to export.
     no_scored_reports = bool(
         getattr(args, "diff_from", None) or getattr(args, "evidence_only", False)
@@ -121,5 +122,4 @@ def finalize_run_evaluate(args: argparse.Namespace, evaluation_dir: Path, result
     # Only export SARIF on success and only when scored reports exist.
     if result == 0 and getattr(args, "sarif", None) and not no_scored_reports:
         write_sarif_if_requested(args, evaluation_dir)
-    print_run_coverage(evaluation_dir.parent)
-    return result
+    return finish_run(evaluation_dir.parent, result)

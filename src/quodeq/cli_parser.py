@@ -29,6 +29,13 @@ progress lines:
      standard, not counted in v either
 
   s and u only appear when non-zero.
+
+exit codes:
+  0  the run finished; a run cut by --time-limit keeps what it read
+  1  the run could not start or failed
+  2  bad arguments
+  4  a dimension stopped after files failed in a row; its report covers
+     only the files read before that
 """
 
 

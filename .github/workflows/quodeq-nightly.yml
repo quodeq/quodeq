@@ -131,11 +131,19 @@ jobs:
           HEART=$!
           trap 'kill $HEART 2>/dev/null || true' EXIT
 
-          uv run quodeq "${ARGS[@]}"
+          # Exit code 4: a dimension stopped after files failed in a row. The
+          # run is still uploaded; the last step fails the job.
+          CODE=0
+          uv run quodeq "${ARGS[@]}" || CODE=$?
           echo "duration=$(( $(date +%s) - START ))" >> "$GITHUB_OUTPUT"
+          echo "exit_code=$CODE" >> "$GITHUB_OUTPUT"
+          if [[ "$CODE" -ne 0 && "$CODE" -ne 4 ]]; then
+            exit "$CODE"
+          fi
 
       - name: Record nightly SHA
-        if: steps.changes.outputs.skip != 'true'
+        # Not after exit code 4, so the next night evaluates this commit again.
+        if: steps.changes.outputs.skip != 'true' && steps.eval.outputs.exit_code != '4'
         run: |
           git rev-parse HEAD > .quodeq-ci/.last-nightly-sha
 
@@ -161,3 +169,9 @@ jobs:
           name: quodeq-nightly-${{ github.sha }}
           path: ${{ steps.latest_run.outputs.path }}
           retention-days: 30
+
+      - name: Fail when the run stopped after failures
+        if: steps.changes.outputs.skip != 'true' && steps.eval.outputs.exit_code == '4'
+        run: |
+          echo "::error::quodeq evaluate exited 4: a dimension stopped after files failed in a row; the uploaded run covers only part of the files."
+          exit 4
