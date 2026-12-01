@@ -15,6 +15,7 @@ intercept the prompt patch ``quodeq.analysis._api_batch.assemble_api_prompt``
 from __future__ import annotations
 
 import logging
+from collections import deque
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -106,11 +107,12 @@ def build_api_batch_context(
 
 def _dispatch_one_batch(
     batch: list[Path], ctx: _BatchContext, cfg: AnalysisConfig, api_config: ApiRunnerConfig,
-) -> None:
+) -> bool:
     """Assemble the API prompt for one size-budgeted batch and dispatch it.
 
-    Split out of dispatch_api_batches so that loop itself stays a thin
-    cancellation/orchestration step.
+    Returns True when the answer was truncated and nothing was recorded, so
+    the batch must be re-sent in smaller pieces (only possible for a batch
+    of more than one file).
     """
     from quodeq.analysis import _api_runner
 
@@ -126,7 +128,7 @@ def _dispatch_one_batch(
     # POSIX-style separators: the rest of the pipeline assumes forward
     # slashes; backslashes on Windows would break those joins.
     rel_paths = [f.relative_to(ctx.work_dir).as_posix() for f in batch]
-    _api_runner.run_api_analysis(
+    deferred = _api_runner.run_api_analysis(
         request=_api_runner.ApiAnalysisRequest(
             prompt=api_prompt,
             jsonl_file=ctx.jsonl_file,
@@ -137,9 +139,12 @@ def _dispatch_one_batch(
             # None run_config (legacy callers) -> the API runner skips the cache write.
             run_config=cfg.run_config,
             dim_id=cfg.dimension,
+            retry_smaller_on_truncation=True,
         ),
         config=api_config,
     )
+    # ``is True``: only the runner's explicit answer asks for a re-send.
+    return deferred is True
 
 
 def build_batch_api_config(
@@ -168,16 +173,39 @@ def build_batch_api_config(
     )
 
 
+def _requeue_in_halves(batch: list[Path], queue: deque[list[Path]]) -> None:
+    """Put a truncated *batch* back at the front of *queue* as two halves.
+
+    The halves are split by file count, so the batch always shrinks. A
+    dispatch call holds few files, so the batches behind it are left alone.
+    """
+    mid = len(batch) // 2
+    queue.appendleft(batch[mid:])
+    queue.appendleft(batch[:mid])
+    _log.info(
+        "Answer for %d files was cut off by the output budget -- re-sending "
+        "them as %d + %d", len(batch), mid, len(batch) - mid,
+    )
+
+
 def dispatch_api_batches(
     ctx: _BatchContext, cfg: AnalysisConfig, api_config: ApiRunnerConfig,
     env: Mapping[str, str],
 ) -> None:
     """Dispatch the dimension's files as size-budgeted sub-batches, one model
-    call each, stopping as soon as the run is cancelled."""
-    for batch in batch_files_by_size(ctx.source_files, api_prompt_char_budget(env)):
+    call each, stopping as soon as the run is cancelled.
+
+    A batch whose answer is truncated by the output budget is re-sent in two
+    halves, down to single files; see ``_requeue_in_halves``.
+    """
+    queue = deque(batch_files_by_size(ctx.source_files, api_prompt_char_budget(env)))
+    while queue:
         # A cancelled run (signal, breaker, fatal provider error) must not
         # keep burning model calls on the remaining batches.
         if cancellation.is_cancelled():
             _log.info("Cancellation requested -- stopping API batch dispatch")
             break
-        _dispatch_one_batch(batch, ctx, cfg, api_config)
+        batch = queue.popleft()
+        truncated = _dispatch_one_batch(batch, ctx, cfg, api_config)
+        if truncated and len(batch) > 1:
+            _requeue_in_halves(batch, queue)

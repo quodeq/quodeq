@@ -184,7 +184,7 @@ class TestTruncationDetection:
         client = _mock_raw_client_finish(content, "length")
         with patch("openai.OpenAI") as mock_oa:
             mock_oa.return_value.__enter__.return_value = client
-            _findings, was_lossy = call_api("prompt", api_config)
+            _findings, was_lossy, _ = call_api("prompt", api_config)
         assert was_lossy is True
 
     def test_complete_response_is_not_lossy(self, api_config):
@@ -194,7 +194,7 @@ class TestTruncationDetection:
         client = _mock_raw_client_finish(content, "stop")
         with patch("openai.OpenAI") as mock_oa:
             mock_oa.return_value.__enter__.return_value = client
-            findings, was_lossy = call_api("prompt", api_config)
+            findings, was_lossy, _ = call_api("prompt", api_config)
         assert was_lossy is False
         assert len(findings) == 1
 
@@ -230,7 +230,7 @@ class TestClientFactory:
             built.append(kwargs)
             return _FactoryFakeClient(**kwargs)
 
-        findings, lossy = call_api("prompt", api_config, client_factory=factory)
+        findings, lossy, _ = call_api("prompt", api_config, client_factory=factory)
         assert built and built[0]["max_retries"] == 0
         assert lossy is False
         assert findings == []

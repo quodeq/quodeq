@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from quodeq.analysis._api_call import ApiRunnerConfig, call_api
+from quodeq.analysis._api_response import CallOutcome
 from quodeq.analysis._api_enrichment import (
     derive_run_paths,
     infer_end_line,
@@ -186,6 +187,10 @@ class ApiAnalysisRequest:
     source_file_paths: list[str] | None = None
     run_config: RunConfig | None = None
     dim_id: str | None = None
+    retry_smaller_on_truncation: bool = False
+    """Set by a caller that can re-send the files in smaller batches. A
+    truncated answer covering more than one file then writes nothing and
+    ``run_api_analysis`` returns True, leaving the files to that caller."""
 
 
 @dataclass(frozen=True)
@@ -200,21 +205,34 @@ class ApiRunnerSeams:
     router_factory: Callable[..., FindingsRouter] = FindingsRouter
 
 
-def _run_call_and_enrich(
+def _call_model(
     request: ApiAnalysisRequest, config: ApiRunnerConfig,
-) -> tuple[list[dict], bool, FatalProviderError | None, CompiledContext | None]:
-    """Call the model, resolve/enrich its findings, and build the router context.
-
-    A fatal provider error (quota/auth/billing) is captured rather than raised
-    here -- the caller still needs to write 'error' markers first (the breaker
-    and reachability guard rely on them) before re-raising it.
+) -> tuple[CallOutcome, FatalProviderError | None]:
+    """Call the model; a fatal provider error (quota/auth/billing) is captured
+    rather than raised -- the caller still needs to write 'error' markers
+    first (the breaker and reachability guard rely on them) before re-raising it.
     """
-    fatal_exc: FatalProviderError | None = None
     try:
-        findings, was_lossy = call_api(request.prompt, config)
+        return call_api(request.prompt, config), None
     except FatalProviderError as exc:
-        fatal_exc, findings, was_lossy = exc, [], True
+        return CallOutcome([], was_lossy=True), exc
 
+
+def _should_retry_smaller(request: ApiAnalysisRequest, outcome: CallOutcome) -> bool:
+    """True when a truncated answer should be dropped and its files re-sent
+    in smaller batches. One file cannot be made smaller, so a truncated
+    single-file call keeps the error-marker path."""
+    return (
+        outcome.truncated
+        and request.retry_smaller_on_truncation
+        and len(request.source_file_paths or ()) > 1
+    )
+
+
+def _enrich(
+    request: ApiAnalysisRequest, findings: list[dict],
+) -> tuple[list[dict], CompiledContext | None]:
+    """Resolve/enrich the call's findings and build the router context."""
     if request.source_file_paths:
         findings = resolve_file_paths(findings, request.source_file_paths, log=LoggerSink(_log))
     infer_end_line(findings)
@@ -223,7 +241,7 @@ def _run_call_and_enrich(
     ctx = _build_router_context(
         request.compiled_dir, request.dimension, request.work_dir, project_dir, run_dir,
     )
-    return findings, was_lossy, fatal_exc, ctx
+    return findings, ctx
 
 
 def run_api_analysis(
@@ -231,21 +249,29 @@ def run_api_analysis(
     request: ApiAnalysisRequest,
     config: ApiRunnerConfig,
     seams: ApiRunnerSeams = ApiRunnerSeams(),
-) -> None:
+) -> bool:
     """Call the LLM and write findings as JSONL evidence through ``FindingsRouter``.
+
+    Returns True when nothing was written because the answer was truncated
+    and the caller asked to re-send the files in smaller batches
+    (``request.retry_smaller_on_truncation``); False in every other case.
 
     Both the CLI/MCP and API paths write per-dim evidence through this one
     sink, which owns atomic writes, dedup/enrichment, and the
     ``mark_file_done`` marker the V2 cache's ``ok_files`` filter reads. See
     ``_mark_source_files_done`` for the marker contract and
-    ``_run_call_and_enrich`` for the fatal-provider-error capture.
+    ``_call_model`` for the fatal-provider-error capture.
 
     ``request.run_config``/``request.dim_id`` enable the cache-write path via
     ``FindingsRouter(on_file_done=...)``. ``seams`` groups the three test
     injection points -- see ``ApiRunnerSeams`` for the ``cache_writer=None``
     contract.
     """
-    findings, was_lossy, fatal_exc, ctx = _run_call_and_enrich(request, config)
+    outcome, fatal_exc = _call_model(request, config)
+    if _should_retry_smaller(request, outcome):
+        return True
+    was_lossy = outcome.was_lossy
+    findings, ctx = _enrich(request, outcome.findings)
     _log.debug(
         "API runner: %d findings, lossy=%s, marking %d file(s) as %s",
         len(findings), was_lossy,
@@ -264,3 +290,4 @@ def run_api_analysis(
         _mark_source_files_done(router, request.source_file_paths, was_lossy, fatal_exc)
     if fatal_exc is not None:
         raise fatal_exc
+    return False

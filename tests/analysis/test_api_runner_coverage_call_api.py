@@ -54,7 +54,7 @@ class TestCallApi:
             else:
                 client.chat.completions.create.return_value = _mock_response(content)
             mock_oa.return_value.__enter__.return_value = client
-            findings, lossy = call_api("prompt", config or _local_config())
+            findings, lossy, _ = call_api("prompt", config or _local_config())
             return findings, lossy, mock_oa, client
 
     def test_clean_wrapped_array(self):

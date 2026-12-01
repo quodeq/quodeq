@@ -10,6 +10,7 @@ import json
 import logging
 import time
 from collections.abc import Callable, Mapping
+from typing import NamedTuple
 
 import httpx
 import openai
@@ -22,6 +23,18 @@ from quodeq.analysis._drop_stats import record as _record_drop_stats
 _log = logging.getLogger(__name__)
 
 _FINISH_REASON_LENGTH = "length"  # the OpenAI-SDK finish_reason for output truncated by the token budget
+
+
+class CallOutcome(NamedTuple):
+    """One model call's findings. ``was_lossy`` when some were lost;
+    ``truncated`` when that was the output budget (``finish_reason ==
+    "length"``) and not a model that could not be reached, which is what
+    makes the batch worth sending again in smaller pieces."""
+
+    findings: list[dict]
+    was_lossy: bool
+    truncated: bool = False
+
 
 # Instruction for the repair re-ask: the model already holds the source (the
 # original user message) and its own snippetless findings (replayed as the
@@ -196,11 +209,11 @@ def finish_call(
     *,
     reask: Callable[[list[dict]], list[dict]] | None = None,
     counter: DropStatsCounter | None = None,
-) -> tuple[list[dict], bool]:
+) -> CallOutcome:
     """Parse *text*, attempt a snippet repair re-ask, record drop stats and
     log the call's outcome.
 
-    Returns ``(findings, was_lossy)``. ``was_lossy`` is True when the
+    Returns a ``CallOutcome``. ``was_lossy`` is True when the
     response was truncated by the output budget (``finish_reason ==
     "length"``), so findings past the cut are lost. See ``call_api`` for
     the full lossy-vs-dropped contract.
@@ -247,4 +260,4 @@ def finish_call(
         "Model %s returned %d valid findings in %.0fs (raw bytes: %d)",
         model, len(findings), elapsed, len(text),
     )
-    return findings, truncated
+    return CallOutcome(findings, was_lossy=truncated, truncated=truncated)
