@@ -88,3 +88,12 @@ updates:
       # github-actions does not version with semver, so Dependabot rejects the
       # semver-*-days keys for this ecosystem. Only default-days is supported.
       default-days: 3
+    # codeql-action's init, analyze and upload-sarif ship from one repository
+    # and must run the same version: init and analyze of different versions
+    # disagree within one CodeQL job. Ungrouped, Dependabot bumps each
+    # sub-action in its own PR (#1784 bumped analyze alone). Same failure class
+    # as the react and tanstack groups above.
+    groups:
+      codeql-action:
+        patterns:
+          - "github/codeql-action/*"
