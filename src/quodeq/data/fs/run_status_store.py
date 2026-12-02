@@ -75,6 +75,8 @@ def _build_status_payload(status: RunStatus) -> dict[str, Any]:
         payload["origin"] = status.origin.to_dict()
     if status.grade_algo_version is not None:
         payload["grade_algo_version"] = status.grade_algo_version
+    if status.coverage is not None:
+        payload["coverage"] = status.coverage.to_dict()
     return payload
 
 

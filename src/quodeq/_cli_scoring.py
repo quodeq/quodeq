@@ -19,6 +19,7 @@ import logging
 import re
 from pathlib import Path
 
+from quodeq.cli_run_outcome import report_coverage
 from quodeq.core.scoring.params import ScoringParams
 from quodeq.core.types import ScoringResult
 from quodeq.core.types.severity import Severity
@@ -79,17 +80,19 @@ def _severity_tally(findings: list[dict]) -> dict[str, int]:
 
 def _format_score_line(
     dim: str, score: str, totals: dict, suffix: str = "",
-    *, open_types: int | None = None, coverage_pct: float | None = None,
+    *, open_types: int | None = None, coverage: str | None = None,
 ) -> str:
-    """One summary line: grade first, then the numbers that only move when
-    the code moves (majors, open requirement types, density, coverage).
+    """One summary line: grade first, then the files it rests on
+    (``"15 of 50 files, time limit"``), then the numbers that only move
+    when the code moves (majors, open requirement types, density).
 
     The raw count is not on this line: it rises with coverage and sampling,
     not with the code. The numbers are the report's as written; a
     dismissed-findings suffix does not subtract from them.
     """
+    head = f"  {dim}: {score}" + (f"  [{coverage}]" if coverage else "")
     if not totals:
-        return f"  {dim}: {score}{suffix}"
+        return f"{head}{suffix}"
     severity = totals.get("severity") or {}
     majors = _as_int(severity.get("major") or 0) + _as_int(severity.get("critical") or 0)
     parts = [f"{majors} major"]
@@ -98,9 +101,7 @@ def _format_score_line(
     per_100 = totals.get("violationsPer100Files")
     if per_100 is not None:
         parts.append(f"{per_100} per 100 files")
-    if coverage_pct is not None:
-        parts.append(f"{round(coverage_pct)}% coverage")
-    return f"  {dim}: {score}  ({', '.join(parts)}){suffix}"
+    return f"{head}  ({', '.join(parts)}){suffix}"
 
 
 def format_adjusted_score(original: str, result: ScoringResult) -> str | None:
@@ -196,4 +197,4 @@ def print_scores(
         open_types = len({v.get("req") for v in counted if v.get("req")})
         print(_format_score_line(dim, shown, totals, suffix,
                                  open_types=open_types if report else None,
-                                 coverage_pct=report.get("coveragePct")))
+                                 coverage=report_coverage(report)))

@@ -95,6 +95,12 @@ def parse_report_json(json_path: Path) -> dict[str, Any] | None:
         # missing values as "no coverage signal" and skips the badge.
         "filesRead": data.get("filesRead"),
         "sourceFileCount": data.get("sourceFileCount"),
+        # Of the files not read: those the model failed on and those never
+        # reached; and the files the provider can never send (size cap).
+        # Absent (None) on reports written before the fields existed.
+        "filesFailed": data.get("filesFailed"),
+        "filesNotReached": data.get("filesNotReached"),
+        "filesExcluded": data.get("filesExcluded"),
         # Findings that never reached scoring because they named a principle
         # outside the standard. Same trust-signal tier as the coverage numbers;
         # reports written before this field default to 0 (nothing known dropped).

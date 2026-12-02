@@ -270,3 +270,15 @@ class TestRunDirResolution:
         assert not (evidence_dir / "dimensions.json").exists(), (
             "loop should not write a parallel dimensions.json in evidence/"
         )
+
+
+def test_done_dim_records_its_coverage(tmp_path: Path):
+    from quodeq.core.evidence.model import Evidence
+    config = _mk_config(tmp_path)
+    ev = Evidence(repository="r", language="python", date="2026-12-01", source_file_count=50,
+                  files_read=15, coverage_pct=30.0, exit_reason="time_limit", files_failed=5)
+
+    run_per_dimension_loop(config, ["security"], MagicMock(total=1), LoopDeps(runner=_runner_returning(ev)))
+
+    record = read_dimensions(tmp_path)["dimensions"]["security"]
+    assert (record["exit_reason"], record["coverage"]["files_not_reached"]) == ("time_limit", 30)

@@ -38,7 +38,7 @@ def test_safe_write_dim_state_uses_injected_write_state(tmp_path) -> None:
     call it instead of the concrete data-layer write_dim_state."""
     calls: list[tuple] = []
 
-    def _fake_write_state(run_dir, dim, state, *, reason=None, exit_reason=None):
+    def _fake_write_state(run_dir, dim, state, *, reason=None, exit_reason=None, coverage=None):
         calls.append((run_dir, dim, state, reason, exit_reason))
 
     transition = _loop_state.DimTransition(state="running")

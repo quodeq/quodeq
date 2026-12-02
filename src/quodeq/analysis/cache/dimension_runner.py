@@ -104,11 +104,18 @@ class _MissDispatch:
 def _parse_dim_jsonl(
     config: RunConfig, ctx: AnalysisContext, cctx: CacheContext,
 ) -> Evidence | None:
-    """Parse the dim's findings JSONL, crediting the files it actually read."""
-    return parse_evidence_from_jsonl(
+    """Parse the dim's findings JSONL, crediting the files it actually read
+    and counting the ones whose latest analysis came back as an error, out
+    of the files this dimension was asked to analyse."""
+    evidence = parse_evidence_from_jsonl(
         config, ctx, cctx.jsonl,
         files_read=compute_files_read(cctx.classify, cctx.jsonl, cctx.files),
     )
+    if evidence is not None:
+        _ok, evidence.files_failed = tally_evidence_markers(cctx.jsonl)
+        evidence.files_total = len(cctx.files)
+        evidence.files_excluded = cctx.excluded
+    return evidence
 
 
 def _handle_all_hits(

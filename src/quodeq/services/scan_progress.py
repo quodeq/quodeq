@@ -32,6 +32,7 @@ from quodeq.services._scan_progress_dims import (
 )
 from quodeq.services._scan_progress_elapsed import parse_started_at
 from quodeq.services._scan_progress_types import (  # noqa: F401 - DimProgress/ScanProgress re-export
+    CoverageProgress,
     DimProgress,
     ProgressContext,
     ScanProgress,
@@ -95,6 +96,7 @@ def _scan_progress(
         budget_s=ctx.run_budget_s,
         exit_reason=ctx.status.get("exit_reason"),
         dimensions=dimensions,
+        coverage=CoverageProgress.from_record(ctx.status.get("coverage")),
     )
 
 

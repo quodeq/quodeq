@@ -49,6 +49,11 @@ class _FakeEvidence:
     # The DONE write site forwards Evidence.exit_reason into dimensions.json;
     # default None matches the real Evidence model so safe-write skips the field.
     exit_reason: str | None = None
+    # The DONE write also records the dimension's coverage from these.
+    source_file_count: int = 10
+    files_failed: int = 0
+    files_total: int | None = None
+    files_excluded: int = 0
 
     def __post_init__(self) -> None:
         if self.principles is None:

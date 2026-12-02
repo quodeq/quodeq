@@ -29,6 +29,7 @@ from quodeq.analysis._run_lifecycle_guards import (  # noqa: F401 -- re-export
 )
 from quodeq.core.observability import LogSink
 from quodeq.core.run.exit_reason import ExitReason
+from quodeq.core.run.coverage import Coverage
 from quodeq.core.run.origin import RunOrigin
 from quodeq.shared import cancellation
 from quodeq.core.run.state import RunState, RunStatus, TERMINAL_STATES
@@ -81,6 +82,7 @@ class StatusWriter:
         self.time_limit_s: int | None = None
         self.ai_provider = ai_provider
         self.ai_model = ai_model
+        self.coverage: Coverage | None = None
         self._write_status = write_status
 
     def write(self, state: RunState, *, exit_reason: str | None = None) -> None:
@@ -100,6 +102,7 @@ class StatusWriter:
             commit_dirty=self.commit_dirty,
             origin=self.origin,
             grade_algo_version=GRADE_ALGO_VERSION,
+            coverage=self.coverage,
         )
         self._write_status(self.run_dir, status)
 

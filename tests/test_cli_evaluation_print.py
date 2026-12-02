@@ -92,8 +92,8 @@ def test_dismissal_prints_adjusted_score_with_suffix(tmp_path, capsys):
 
     out = capsys.readouterr().out
     assert out == (
-        f"  {DIM}: {expected.overall.weighted_score}/10"
-        "  (2 major, 2 open types, 60.0 per 100 files, 50% coverage) (1 dismissed findings excluded)\n"
+        f"  {DIM}: {expected.overall.weighted_score}/10  [5 of 10 files]"
+        "  (2 major, 2 open types, 60.0 per 100 files) (1 dismissed findings excluded)\n"
     )
 
 
@@ -109,7 +109,7 @@ def test_no_suppressions_prints_score_with_volume(tmp_path, capsys):
     print_scores({DIM: score}, run_dir, project_dir, DEFAULT_PARAMS)
 
     out = capsys.readouterr().out
-    assert out == f"  {DIM}: {score}  (1 major, 1 open type, 20.0 per 100 files, 50% coverage)\n"
+    assert out == f"  {DIM}: {score}  [5 of 10 files]  (1 major, 1 open type, 20.0 per 100 files)\n"
 
 
 def test_dimension_without_evidence_falls_back_to_original_line(tmp_path, capsys):
@@ -165,7 +165,7 @@ def test_rescore_exception_falls_back_to_original_line(tmp_path, capsys, monkeyp
     print_scores({DIM: original_score}, run_dir, project_dir, DEFAULT_PARAMS)
 
     out = capsys.readouterr().out
-    assert out == f"  {DIM}: {original_score}  (2 major, 2 open types, 40.0 per 100 files, 50% coverage)\n"
+    assert out == f"  {DIM}: {original_score}  [5 of 10 files]  (2 major, 2 open types, 40.0 per 100 files)\n"
 
 
 def test_rescore_out_of_scope_error_propagates(tmp_path, monkeypatch):
@@ -221,15 +221,14 @@ _TOTALS_FRESH = {"violationCount": 945, "severity": {"critical": 0, "major": 2, 
                  "violationsPer100Files": 32.3}
 
 
-def test_line_leads_with_majors_types_density_coverage():
-    line = _format_score_line("maintainability", "9.1/10", _TOTALS_FRESH, open_types=30,
-                              coverage_pct=95.2)
-    assert line == "  maintainability: 9.1/10  (2 major, 30 open types, 32.3 per 100 files, 95% coverage)"
+def test_line_leads_with_majors_types_density():
+    line = _format_score_line("maintainability", "9.1/10", _TOTALS_FRESH, open_types=30)
+    assert line == "  maintainability: 9.1/10  (2 major, 30 open types, 32.3 per 100 files)"
 
 
 def test_line_counts_critical_as_major():
     totals = {**_TOTALS_FRESH, "severity": {"critical": 1, "major": 2, "minor": 0}}
-    assert "3 major" in _format_score_line("d", "5.0/10", totals, open_types=3, coverage_pct=100.0)
+    assert "3 major" in _format_score_line("d", "5.0/10", totals, open_types=3)
 
 
 def test_format_score_line_without_totals_is_plain():
@@ -251,3 +250,17 @@ def test_format_score_line_tolerates_corrupt_counts():
     totals = {"violationCount": "many", "severity": {"major": None}}
     line = _format_score_line("security", "8.0/10", totals)
     assert line == "  security: 8.0/10  (0 major)"
+
+
+def test_line_puts_the_files_it_rests_on_next_to_the_grade():
+    line = _format_score_line("security", "6.1/10", _TOTALS_FRESH, open_types=3,
+                              coverage="15 of 50 files, time limit")
+    assert line == "  security: 6.1/10  [15 of 50 files, time limit]  (2 major, 3 open types, 32.3 per 100 files)"
+
+
+def test_report_coverage_reads_the_counts_and_the_reason():
+    from quodeq.cli_run_outcome import report_coverage
+    report = {"sourceFileCount": 50, "filesRead": 15, "filesFailed": 5, "filesNotReached": 30,
+              "exitReason": "time_limit"}
+    assert report_coverage(report) == "15 of 50 files, 5 failed, time limit"
+    assert report_coverage({"sourceFileCount": 50, "filesRead": 50}) == "50 of 50 files"

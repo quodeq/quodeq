@@ -27,7 +27,7 @@ from quodeq.analysis.runner_markers import emit_marker
 from quodeq.analysis.run_types import RunConfig, AnalysisContext
 from quodeq.analysis.dimension_runner import DimensionRunner, log_dimension_result
 from quodeq.shared.constants import CC_PHASE_ANALYZING
-from quodeq.core.evidence.model import Evidence
+from quodeq.core.evidence.model import Evidence, evidence_coverage
 from quodeq.core.observability import NULL_LOG, LogSink
 from quodeq.core.run.dimensions import DimState
 from quodeq.shared import cancellation
@@ -124,7 +124,9 @@ def finalize_dim_result(
     """
     log = run.deps.log
     safe_write_dim_state(
-        run_dir, dimension, DimTransition(DimState.DONE, exit_reason=ev.exit_reason), log=log,
+        run_dir, dimension,
+        DimTransition(DimState.DONE, exit_reason=ev.exit_reason, coverage=evidence_coverage(ev)),
+        log=log,
     )
     try:
         if log_result:
