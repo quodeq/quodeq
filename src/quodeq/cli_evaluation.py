@@ -76,6 +76,7 @@ from quodeq._cli_evaluate_finalize import (  # noqa: F401
 from quodeq._cli_pipeline_exec import execute_pipeline, save_manifest
 from quodeq.analysis.effort import run_effort_error
 from quodeq.core.run.exit_code import RunExitCode
+from quodeq.cli_server_queue import queue_args_error
 
 
 class RunConfigLocals(NamedTuple):
@@ -196,6 +197,11 @@ def _check_evaluate_args(args: argparse.Namespace) -> int | None:
     if effort_error is not None:
         # A bad argument, so argparse's code; never a run at another level.
         log_error(f"Error: {effort_error}")
+        return RunExitCode.BAD_ARGUMENTS
+
+    queue_error = queue_args_error(args)
+    if queue_error is not None:
+        log_error(queue_error)
         return RunExitCode.BAD_ARGUMENTS
 
     if not getattr(args, "dry_run", False):

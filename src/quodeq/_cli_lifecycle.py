@@ -27,15 +27,14 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 from quodeq.analysis.run_lifecycle import RunLifecycleContext
-from quodeq.analysis.errors import (
-    REASON_AGENT_FAILURE_STREAK, REASON_PROVIDER_FATAL, provider_exit_reason,
-)
+from quodeq.analysis.errors import REASON_AGENT_FAILURE_STREAK, REASON_PROVIDER_FATAL, provider_exit_reason
 from quodeq.analysis.runner import EvaluationError, RunConfig
 from quodeq.analysis.subprocess import AnalysisError
 from quodeq.core.run.job_status import external_job_id
 from quodeq.core.types.project_source import ProjectLocation
 from quodeq._cli_env import resolve_time_limit
 from quodeq.cli_run_identity import record_run_start
+from quodeq.cli_server_queue import model_server_turn
 from quodeq.config.ci_env import current_run_origin
 from quodeq._cli_resolution import ResolvedInputs
 from quodeq.data.fs.project_resolver import ProjectIdentity
@@ -229,24 +228,25 @@ def _run_lifecycle_body(
             context.set_commit_sha(git_head_sha(source), dirty=git_worktree_dirty(source))
         with context as lifecycle:
             try:
-                lifecycle.set_phase("analyzing")  # gates dashboard per-dimension polling
-                _apply_time_budget(args, lifecycle, config)
-                record_run_start(args, config, paths.run_dir, provider=ai_provider, model=ai_model)
-                result = hooks.execute_pipeline(args, config, paths.evidence_dir, paths.evaluation_dir)
-                record_deadline_if_hit(lifecycle, config)
-                record_provider_fatal_if_cancelled(lifecycle)
-                # run_full writes per-dimension reports as it goes, so scoring
-                # is already done by the time it returns.
-                lifecycle.set_phase("scoring")
-                lifecycle.transition_to_finalizing()
-                return result
+                with model_server_turn(args, paths.run_dir, ai_provider):  # waits before the time budget starts
+                    lifecycle.set_phase("analyzing")  # gates dashboard per-dimension polling
+                    _apply_time_budget(args, lifecycle, config)
+                    record_run_start(args, config, paths.run_dir, provider=ai_provider, model=ai_model)
+                    result = hooks.execute_pipeline(args, config, paths.evidence_dir, paths.evaluation_dir)
+                    record_deadline_if_hit(lifecycle, config)
+                    record_provider_fatal_if_cancelled(lifecycle)
+                    # run_full writes per-dimension reports as it goes, so scoring
+                    # is already done by the time it returns.
+                    lifecycle.set_phase("scoring")
+                    lifecycle.transition_to_finalizing()
+                    return result
             finally:
                 # See _cleanup_run_artifacts's docstring for why this is one call.
                 _cleanup_run_artifacts(paths.pid_file, args, inputs, hooks)
     except (AnalysisError, EvaluationError) as exc:
         # RunLifecycleContext.__exit__ has already written state=failed.
         log_error(str(exc))
-        return 1
+        return getattr(exc, "exit_code", 1)  # QueueOptionsError: 2, like a bad flag
 
 
 def _announce_run(
