@@ -9,6 +9,7 @@ import os
 import pytest
 
 from quodeq import cli_server_queue as q
+from quodeq.analysis import server_turn
 from quodeq.analysis.runner import EvaluationError
 from quodeq.core.run.server_queue import QueueClass, QueueRequest, enqueue, try_acquire
 from quodeq.data.fs.run_settings_store import write_run_settings
@@ -29,6 +30,8 @@ def _args(**kw) -> argparse.Namespace:
 @pytest.fixture(autouse=True)
 def _providers(monkeypatch):
     monkeypatch.setattr(q, "get_provider_configs", lambda: _PROVIDERS)
+    yield
+    server_turn.install_server_gate(None)
 
 
 def test_defaults_are_manual_not_exclusive_six_hours():
@@ -81,7 +84,7 @@ def test_unqueued_run_and_dry_run_pass_straight_through(tmp_path):
     assert not list(tmp_path.glob("*.json"))
 
 
-def test_automated_run_holds_the_server_and_records_it(tmp_path, monkeypatch):
+def test_automated_run_holds_the_server_installs_the_gate_and_records_it(tmp_path, monkeypatch):
     monkeypatch.delenv("QUODEQ_QUEUE_CLASS", raising=False)
     run_dir = tmp_path / "run"
     run_dir.mkdir()
@@ -90,10 +93,17 @@ def test_automated_run_holds_the_server_and_records_it(tmp_path, monkeypatch):
         write_run_settings(run_dir, {"model": "m"}, {})  # the run's own record, written inside the turn
         held = ServerQueueFile(queue_dir, "http://localhost:11434").read().holder
         assert held is not None and held.entry.pid == os.getpid()
+        assert server_turn._gate is not None
+    assert server_turn._gate is None
     assert ServerQueueFile(queue_dir, "http://localhost:11434").read().holder is None
     record = json.loads((run_dir / "settings.json").read_text(encoding="utf-8"))
     assert record["run"] == {"model": "m"}
     assert record["queue"]["class"] == "automated" and record["queue"]["yields"] == 0
+
+
+def test_manual_run_gets_no_gate(tmp_path):
+    with q.model_server_turn(_args(queue_class="manual"), tmp_path, "ollama", queue_dir=tmp_path / "q"):
+        assert server_turn._gate is None
 
 
 class _Clock:
@@ -138,3 +148,21 @@ def test_bad_options_past_the_argument_check_are_an_evaluation_error(tmp_path, m
     with pytest.raises(q.QueueOptionsError, match="not a queue class"):
         with q.model_server_turn(_args(), tmp_path, "ollama", queue_dir=tmp_path / "q"):
             pass
+
+
+def test_a_stepped_aside_run_stops_waiting_on_cancel_or_deadline(monkeypatch):
+    class _Options:
+        deadline_at = None
+
+    class _Config:
+        options = _Options()
+
+    stop = q._stop_waiting(_Config())
+    monkeypatch.setattr(q.cancellation, "is_cancelled", lambda: False)
+    assert not stop()
+    _Options.deadline_at = 0.0  # long gone on the monotonic clock
+    assert stop()
+    _Options.deadline_at = None
+    monkeypatch.setattr(q.cancellation, "is_cancelled", lambda: True)
+    assert stop()
+    assert q._stop_waiting(None)()  # no config: only the cancel counts

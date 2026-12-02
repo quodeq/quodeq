@@ -14,12 +14,13 @@ def add_queue_args(parser: argparse.ArgumentParser) -> None:
     )
     group.add_argument(
         "--queue-class", choices=_QUEUE_CLASSES, default=None, dest="queue_class",
-        help="manual (default) goes before automated in the line. Also QUODEQ_QUEUE_CLASS.",
+        help="manual (default) goes first; automated steps aside between model calls when a "
+             "manual run waits. Also QUODEQ_QUEUE_CLASS.",
     )
     group.add_argument(
         "--exclusive", action="store_true", dest="exclusive",
         help="For experiments: start once every run already in line is done, and keep later "
-             "runs waiting until this one ends. Also QUODEQ_EXCLUSIVE=1.",
+             "runs waiting until this one ends; never steps aside. Also QUODEQ_EXCLUSIVE=1.",
     )
     group.add_argument(
         "--queue-timeout", type=float, default=None, dest="queue_timeout", metavar="SECONDS",

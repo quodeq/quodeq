@@ -1,4 +1,4 @@
-"""Who uses a local model server next (pure).
+"""Who uses a local model server next, and when a running evaluation steps aside (pure).
 
 Two quodeq evaluations never share a local model server: one run holds it,
 the others wait in line. The state of one server's line is a
@@ -15,6 +15,9 @@ Order of the line (first is next):
 3. Within a class, first come first served (``seq``, a counter the line hands
    out, so the clock plays no part).
 
+A run that steps aside to let a manual run go first keeps its ``seq``, so it
+does not lose its place among the automated runs.
+
 Clients that are not quodeq (an open ``ollama run``, another app) are
 outside the line; nothing here can see them.
 """
@@ -27,7 +30,7 @@ from typing import Any
 
 
 class QueueClass(enum.StrEnum):
-    """Who asked for the run: manual runs go before automated ones."""
+    """Who asked for the run. A manual run never steps aside; an automated one does."""
 
     MANUAL = "manual"
     AUTOMATED = "automated"
@@ -150,6 +153,15 @@ def release(state: QueueState, token: str) -> QueueState:
     return replace(state, holder=holder, waiting=waiting)
 
 
+def step_aside(state: QueueState, token: str, now_iso: str) -> QueueState:
+    """*state* with holder *token* back in the line at its old place (same ``seq``)."""
+    holder = state.holder
+    if holder is None or holder.entry.token != token:
+        return state
+    entry = replace(holder.entry, enqueued_at=now_iso)
+    return _note_waiters(replace(state, holder=None, waiting=state.waiting + (entry,)))
+
+
 def drop_dead(state: QueueState, alive: Callable[[int], bool]) -> QueueState:
     """*state* without the entries whose process is gone (a crash, a kill)."""
     holder = state.holder
@@ -159,6 +171,23 @@ def drop_dead(state: QueueState, alive: Callable[[int], bool]) -> QueueState:
     if holder is state.holder and len(waiting) == len(state.waiting):
         return state
     return replace(state, holder=holder, waiting=waiting)
+
+
+def should_yield(state: QueueState, token: str) -> bool:
+    """True when *token* holds the server and must step aside for someone ahead of it.
+
+    Only an automated, non-exclusive holder ever steps aside, and only for a
+    waiter that the line puts before it: a manual run in the same stretch
+    between exclusive barriers. An automated run that queued later never
+    pushes it out, and nothing pushes out a manual or exclusive run.
+    """
+    holder = state.holder
+    if holder is None or holder.entry.token != token:
+        return False
+    entry = holder.entry
+    if entry.queue_class != QueueClass.AUTOMATED or entry.exclusive or not state.waiting:
+        return False
+    return _ordered(state.waiting + (entry,))[0].token != token
 
 
 def waited_behind_count(state: QueueState, token: str) -> int:

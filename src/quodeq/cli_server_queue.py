@@ -4,7 +4,8 @@ A run on a local model server (Ollama, oMLX, llama.cpp, or any API provider
 at a loopback address) waits for its turn before it starts, so two quodeq
 evaluations never share the server. Manual runs (the default) go before
 automated ones (``--queue-class automated`` / ``QUODEQ_QUEUE_CLASS``, for
-CI). ``--exclusive`` / ``QUODEQ_EXCLUSIVE=1`` is for
+CI); an automated run steps aside between model calls when a manual run
+waits. ``--exclusive`` / ``QUODEQ_EXCLUSIVE=1`` is for
 experiments: the run waits for everyone already in line, and everyone who
 comes after waits for it. ``--queue-timeout`` / ``QUODEQ_QUEUE_TIMEOUT``
 bounds the wait before the start (0 = no limit); a run that gives up exits 1,
@@ -20,8 +21,9 @@ import argparse
 import logging
 import math
 import os
+import time
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,6 +31,7 @@ from pathlib import Path
 from quodeq._cli_env import cli_environ
 from quodeq.analysis.provider_cache import get_provider_configs
 from quodeq.analysis.runner import EvaluationError
+from quodeq.analysis.server_turn import ServerTurnGate, install_server_gate
 from quodeq.core.run.exit_code import RunExitCode
 from quodeq.core.run.server_queue import QueueClass, QueueRequest
 from quodeq.core.run.server_queue_policy import (
@@ -39,6 +42,7 @@ from quodeq.data.fs.run_settings_store import record_run_section
 from quodeq.data.fs.server_queue_store import ServerQueueFile, default_queue_dir
 from quodeq.services.model_server_queue import ServerLease, ServerQueueTimeout
 from quodeq.shared.constants import ENV_TRUTHY
+from quodeq.shared import cancellation
 from quodeq.shared.log_sink import LoggerSink
 
 _logger = logging.getLogger(__name__)
@@ -120,14 +124,27 @@ def queued_server_key(provider: str | None) -> str | None:
     return server_key(api_base)
 
 
+def _stop_waiting(config: object) -> Callable[[], bool]:
+    """When a stepped-aside run stops waiting: a cancel, or the run's current deadline passed."""
+
+    def stop() -> bool:
+        deadline_at = getattr(getattr(config, "options", None), "deadline_at", None)
+        out_of_time = isinstance(deadline_at, (int, float)) and time.monotonic() >= deadline_at
+        return cancellation.is_cancelled() or out_of_time
+
+    return stop
+
+
 @contextmanager
 def model_server_turn(
-    args: argparse.Namespace, run_dir: Path, provider: str | None, *, queue_dir: Path | None = None,
+    args: argparse.Namespace, run_dir: Path, provider: str | None, config: object = None, *,
+    queue_dir: Path | None = None,
 ) -> Iterator[QueueStats | None]:
     """Hold the run's turn on the model server for the block (None when the run is not queued).
 
-    Waits before the block starts. Raises EvaluationError when the wait
-    times out or the line cannot be used (exit 1, "could not start").
+    Waits before the block starts; an automated run may step aside inside
+    it. Raises EvaluationError when the wait times out or the line cannot be
+    used (exit 1, "could not start").
     """
     key = None if getattr(args, "dry_run", False) else queued_server_key(provider)
     if key is None:
@@ -158,8 +175,13 @@ def model_server_turn(
     except BaseException:
         lease.release()  # Ctrl+C or a kill while waiting: leave the line now
         raise
+    steps_aside = options.queue_class == QueueClass.AUTOMATED and not options.exclusive
+    if steps_aside:
+        install_server_gate(ServerTurnGate(lease, log, stop=_stop_waiting(config)))
     try:
         yield stats
     finally:
+        if steps_aside:
+            install_server_gate(None)
         lease.release()
         record_run_section(run_dir, QUEUE_SETTINGS_KEY, queue_settings(stats))

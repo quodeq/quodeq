@@ -69,8 +69,8 @@ class QueueOutcome(enum.StrEnum):
 class QueueStats:
     """What the queue did to one run, for its settings record.
 
-    ``waited_s`` is the wait before the run started. The yield fields stay
-    empty until automated runs step aside for manual ones.
+    ``waited_s`` is the wait before the run started; each yield adds one
+    ``[left_at, back_at]`` pair (ISO times) and its seconds to ``yielded_s``.
     """
 
     server: str
@@ -81,6 +81,11 @@ class QueueStats:
     yielded_s: float = 0.0
     yield_intervals: list[tuple[str, str]] = field(default_factory=list)
     waited_behind: int = 0
+
+    def add_yield(self, left_at: str, back_at: str, seconds: float) -> None:
+        """Count one step aside, from *left_at* to *back_at*."""
+        self.yield_intervals.append((left_at, back_at))
+        self.yielded_s += seconds
 
 
 def queue_settings(stats: QueueStats) -> dict[str, Any]:
