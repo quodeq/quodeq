@@ -23,10 +23,18 @@ __all__ = ["ApiRunnerConfig", "call_settings", "record_call_settings"]
 # How the files of a dimension reach the model, in the record's words.
 BATCHING_MODE = "size_budgeted"
 TRUNCATED_RETRY = "halves_then_thinking"
+# With an effort the user picked, thinking is never raised for a cut answer.
+TRUNCATED_RETRY_PINNED = "halves"
 
 
-def call_settings(api_config: ApiRunnerConfig, env: Mapping[str, str]) -> dict[str, Any]:
-    """The call settings of *api_config*, resolved as the calls send them."""
+def call_settings(
+    api_config: ApiRunnerConfig, env: Mapping[str, str], *, adaptive_thinking: bool = True,
+) -> dict[str, Any]:
+    """The call settings of *api_config*, resolved as the calls send them.
+
+    *adaptive_thinking* is False when the run asked for an effort, so a cut
+    answer is never re-sent with thinking raised.
+    """
     kwargs, read_timeout_s = request_shape(api_config)
     extra = kwargs.get("extra_body", {})
     return {
@@ -42,7 +50,7 @@ def call_settings(api_config: ApiRunnerConfig, env: Mapping[str, str]) -> dict[s
         "n_subagents": api_config.n_subagents,
         "batching": BATCHING_MODE,
         "batch_prompt_chars": api_prompt_char_budget(env),
-        "truncated_retry": TRUNCATED_RETRY,
+        "truncated_retry": TRUNCATED_RETRY if adaptive_thinking else TRUNCATED_RETRY_PINNED,
         "finding_repair": api_config.repair_enabled,
         "sources": {
             "max_tokens": value_source(flag=False, env=max_output_tokens_override(env) is not None),
@@ -52,12 +60,15 @@ def call_settings(api_config: ApiRunnerConfig, env: Mapping[str, str]) -> dict[s
     }
 
 
-def record_call_settings(cfg: AnalysisConfig, api_config: ApiRunnerConfig, env: Mapping[str, str]) -> None:
+def record_call_settings(
+    cfg: AnalysisConfig, api_config: ApiRunnerConfig, env: Mapping[str, str], *,
+    adaptive_thinking: bool = True,
+) -> None:
     """Add *api_config*'s call settings to the run's record; a run without a run dir has none."""
     run_dir = getattr(cfg.run_config, "run_dir", None)
     if run_dir is None:
         return
-    settings = call_settings(api_config, env)
+    settings = call_settings(api_config, env, adaptive_thinking=adaptive_thinking)
     if cfg.context_size > 0:
         # The provider's own setting wins over QUODEQ_CONTEXT_SIZE.
         settings["sources"]["context_size"] = "provider"

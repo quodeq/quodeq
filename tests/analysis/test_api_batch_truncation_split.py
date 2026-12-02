@@ -50,7 +50,7 @@ class _FakeClient:
         return SimpleNamespace(choices=[SimpleNamespace(finish_reason=reason, message=msg)])
 
 
-def _run(tmp_path: Path, monkeypatch, count: int, files_per_batch: int, truncates):
+def _run(tmp_path: Path, monkeypatch, count: int, files_per_batch: int, truncates, effort=None):
     """Analyse *count* equally sized queued files (a dispatch call takes at
     most three); returns ``(calls made, {file: marker status})``, each call
     as ``(file names, thinking level)``.
@@ -74,7 +74,7 @@ def _run(tmp_path: Path, monkeypatch, count: int, files_per_batch: int, truncate
 
     cfg = AnalysisConfig(
         ai_cmd="ollama", ai_model=tmp_path.name, jsonl_file=jsonl, dimension="security",
-        queue_path=tmp_path / "q.json", max_files_per_agent=10, agent_id="a1",
+        queue_path=tmp_path / "q.json", max_files_per_agent=10, agent_id="a1", ai_effort=effort,
     )
     with patch("quodeq.analysis.subprocess.get_provider_configs", return_value=provider), \
          patch("quodeq.analysis._api_batch.assemble_api_prompt", side_effect=prompt_of_names), \
@@ -173,4 +173,20 @@ class TestSingleFileIsRetriedWithThinking:
             calls, _ = _run(tmp_path, monkeypatch, 1, 1, truncate_then_cancel)
         finally:
             cancellation.reset()
+        assert calls == [(["f0.py"], _OFF)]
+
+
+class TestAnAskedEffortIsNeverRaised:
+    def test_effort_none_keeps_thinking_off_for_a_cut_answer(self, tmp_path, monkeypatch):
+        calls, markers = _run(tmp_path, monkeypatch, 1, 1, _only_without_thinking, effort=_OFF)
+        assert calls == [(["f0.py"], _OFF)]
+        assert markers == {"f0.py": "error"}
+
+    def test_batches_are_still_split_at_the_asked_level(self, tmp_path, monkeypatch):
+        calls, _ = _run(tmp_path, monkeypatch, 2, 2, lambda names, effort: len(names) > 1, effort="high")
+        assert calls == [(["f0.py", "f1.py"], "high"), (["f0.py"], "high"), (["f1.py"], "high")]
+
+    def test_what_default_learned_does_not_reach_an_asked_effort(self, tmp_path, monkeypatch):
+        _run(tmp_path, monkeypatch, 1, 1, _only_without_thinking)
+        calls, _ = _run(tmp_path, monkeypatch, 1, 1, _only_without_thinking, effort=_OFF)
         assert calls == [(["f0.py"], _OFF)]
