@@ -6,11 +6,15 @@ before it reads or changes it. Each change drops the entries of processes
 that are gone first, so a run that crashed or was killed never blocks the
 server. The liveness probe is ``shared.process.is_pid_alive``, which does
 not use ``os.kill(pid, 0)`` on Windows (that sends Ctrl+C to the console).
+
+A line that cannot be read is never written back: a failed read raises
+:class:`QueueReadError` and the file stays as it is, so a passing read error
+(Windows refuses a read while another process replaces the file) can never
+wipe out the run that holds the server.
 """
 from __future__ import annotations
 
 import json
-import logging
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -20,8 +24,6 @@ from quodeq.data.fs.run_artifacts import replace_json_file
 from quodeq.data.locking import get_file_lock
 from quodeq.shared.env_paths import get_quodeq_dir
 from quodeq.shared.process import is_pid_alive
-
-_logger = logging.getLogger(__name__)
 
 QUEUE_DIRNAME = "model_server_queue"
 _UNSAFE = re.compile(r"[^A-Za-z0-9]+")
@@ -34,6 +36,10 @@ def default_queue_dir(env: dict[str, str] | None = None) -> Path:
 
 def _file_stem(key: str) -> str:
     return _UNSAFE.sub("_", key).strip("_") or "server"
+
+
+class QueueReadError(OSError):
+    """The line's file exists but could not be read or parsed; nothing was changed."""
 
 
 class ServerQueueFile:
@@ -53,13 +59,14 @@ class ServerQueueFile:
         except FileNotFoundError:
             return QueueState()
         except OSError as exc:
-            _logger.warning("Could not read the model-server queue %s: %s", self._path, exc)
-            return QueueState()
+            raise QueueReadError(f"Could not read the model-server queue {self._path}: {exc}") from exc
         try:
             return state_from_dict(json.loads(raw))
-        except ValueError:
-            _logger.warning("The model-server queue %s was unreadable; starting it afresh", self._path)
-            return QueueState()
+        except ValueError as exc:
+            # Writes replace the file whole under the lock, so this is damage, not a race.
+            raise QueueReadError(
+                f"The model-server queue {self._path} is damaged; delete it to reset the line"
+            ) from exc
 
     def transact(self, change: Callable[[QueueState], QueueState]) -> QueueState:
         """Apply *change* to the line under the lock, after dropping dead entries; return the result."""

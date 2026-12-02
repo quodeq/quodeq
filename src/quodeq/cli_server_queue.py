@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import math
 import os
 import uuid
 from collections.abc import Iterator, Mapping
@@ -28,9 +29,11 @@ from pathlib import Path
 from quodeq._cli_env import cli_environ
 from quodeq.analysis.provider_cache import get_provider_configs
 from quodeq.analysis.runner import EvaluationError
+from quodeq.core.run.exit_code import RunExitCode
 from quodeq.core.run.server_queue import QueueClass, QueueRequest
 from quodeq.core.run.server_queue_policy import (
-    QUEUE_SETTINGS_KEY, QueueStats, is_queued_server, parse_queue_class, queue_settings, server_key,
+    QUEUE_SETTINGS_KEY, QueueOutcome, QueueStats, is_queued_server, parse_queue_class, queue_settings,
+    server_key,
 )
 from quodeq.data.fs.run_settings_store import record_run_section
 from quodeq.data.fs.server_queue_store import ServerQueueFile, default_queue_dir
@@ -43,8 +46,16 @@ _logger = logging.getLogger(__name__)
 ENV_QUEUE_CLASS = "QUODEQ_QUEUE_CLASS"
 ENV_EXCLUSIVE = "QUODEQ_EXCLUSIVE"
 ENV_QUEUE_TIMEOUT = "QUODEQ_QUEUE_TIMEOUT"
+_EXCLUSIVE_ON = frozenset({ENV_TRUTHY, "true", "yes", "on"})
+_EXCLUSIVE_OFF = frozenset({"", "0", "false", "no", "off"})
 DEFAULT_QUEUE_TIMEOUT_S = 6 * 60 * 60
 """A waiting run gives up after six hours unless told otherwise; 0 means no limit."""
+
+
+class QueueOptionsError(EvaluationError):
+    """Queue options that are not values, found when the run starts: exit 2 like a bad flag."""
+
+    exit_code = RunExitCode.BAD_ARGUMENTS
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,7 +75,7 @@ def _timeout(args: argparse.Namespace, environ: Mapping[str, str]) -> float | No
         seconds = DEFAULT_QUEUE_TIMEOUT_S if raw is None else float(raw)
     except ValueError:
         raise ValueError(f"{ENV_QUEUE_TIMEOUT}={raw!r} is not a number of seconds") from None
-    if seconds < 0:
+    if not math.isfinite(seconds) or seconds < 0:
         raise ValueError(f"the queue timeout must be 0 or more seconds, got {raw}")
     return None if seconds == 0 else seconds
 
@@ -83,7 +94,11 @@ def resolve_queue_options(args: argparse.Namespace, env: Mapping[str, str] | Non
             f"{ENV_QUEUE_CLASS}={raw_class!r} is not a queue class; use "
             f"{QueueClass.MANUAL} or {QueueClass.AUTOMATED}"
         )
-    exclusive = bool(getattr(args, "exclusive", False)) or environ.get(ENV_EXCLUSIVE) == ENV_TRUTHY
+    raw_exclusive = environ.get(ENV_EXCLUSIVE, "")
+    flag = raw_exclusive.strip().lower()
+    if flag not in _EXCLUSIVE_ON | _EXCLUSIVE_OFF:
+        raise ValueError(f"{ENV_EXCLUSIVE}={raw_exclusive!r} is not on or off; use 1 or 0")
+    exclusive = bool(getattr(args, "exclusive", False)) or flag in _EXCLUSIVE_ON
     return QueueOptions(queue_class=queue_class, exclusive=exclusive, timeout_s=_timeout(args, environ))
 
 
@@ -112,13 +127,16 @@ def model_server_turn(
     """Hold the run's turn on the model server for the block (None when the run is not queued).
 
     Waits before the block starts. Raises EvaluationError when the wait
-    times out.
+    times out or the line cannot be used (exit 1, "could not start").
     """
     key = None if getattr(args, "dry_run", False) else queued_server_key(provider)
     if key is None:
         yield None
         return
-    options = resolve_queue_options(args)
+    try:
+        options = resolve_queue_options(args)
+    except ValueError as exc:  # an entry point that skipped _check_evaluate_args
+        raise QueueOptionsError(f"Error: {exc}") from exc
     stats = QueueStats(server=key, queue_class=options.queue_class, exclusive=options.exclusive)
     request = QueueRequest(
         token=uuid.uuid4().hex, pid=os.getpid(), queue_class=options.queue_class,
@@ -129,7 +147,14 @@ def model_server_turn(
     try:
         lease.wait_turn(options.timeout_s)
     except ServerQueueTimeout as exc:
+        stats.outcome = QueueOutcome.TIMED_OUT
+        record_run_section(run_dir, QUEUE_SETTINGS_KEY, queue_settings(stats))
         raise EvaluationError(str(exc)) from exc
+    except OSError as exc:  # unreadable or locked-out line, ServerQueueUnavailable included
+        lease.release()
+        stats.outcome = QueueOutcome.UNAVAILABLE
+        record_run_section(run_dir, QUEUE_SETTINGS_KEY, queue_settings(stats))
+        raise EvaluationError(f"Could not start: {exc}") from exc
     except BaseException:
         lease.release()  # Ctrl+C or a kill while waiting: leave the line now
         raise

@@ -49,10 +49,22 @@ def test_env_sets_class_exclusive_and_timeout():
 
 @pytest.mark.parametrize("env", [
     {"QUODEQ_QUEUE_CLASS": "nightly"}, {"QUODEQ_QUEUE_TIMEOUT": "soon"}, {"QUODEQ_QUEUE_TIMEOUT": "-1"},
+    {"QUODEQ_QUEUE_TIMEOUT": "nan"}, {"QUODEQ_QUEUE_TIMEOUT": "inf"}, {"QUODEQ_EXCLUSIVE": "maybe"},
 ])
 def test_bad_env_values_are_refused(env):
     with pytest.raises(ValueError):
         q.resolve_queue_options(_args(), env=env)
+
+
+@pytest.mark.parametrize(("raw", "on"), [("1", True), ("true", True), (" YES ", True), ("on", True),
+                                         ("0", False), ("off", False), ("False", False)])
+def test_exclusive_takes_the_usual_on_off_spellings(raw, on):
+    assert q.resolve_queue_options(_args(), env={"QUODEQ_EXCLUSIVE": raw}).exclusive is on
+
+
+def test_bad_env_is_an_argument_error_before_the_run(monkeypatch):
+    monkeypatch.setenv("QUODEQ_EXCLUSIVE", "maybe")
+    assert "QUODEQ_EXCLUSIVE='maybe'" in q.queue_args_error(_args())
 
 
 def test_only_local_api_providers_have_a_queue_key():
@@ -106,3 +118,23 @@ def test_wait_timeout_is_an_evaluation_error(tmp_path, monkeypatch):
         with q.model_server_turn(_args(queue_timeout=10), tmp_path, "ollama", queue_dir=queue_dir):
             pass
     assert [e.token for e in store.read().waiting] == []
+    queue = json.loads((tmp_path / "settings.json").read_text(encoding="utf-8"))["queue"]
+    assert queue["waited_s"] == 10.0 and queue["outcome"] == "timed_out"
+
+
+def test_an_unusable_queue_is_an_evaluation_error(tmp_path, monkeypatch):
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("", encoding="utf-8")
+    monkeypatch.setattr(q, "ServerLease", functools.partial(q.ServerLease, clock=_Clock()))
+    with pytest.raises(EvaluationError, match="Could not start"):
+        with q.model_server_turn(_args(), tmp_path, "ollama", queue_dir=blocker / "q"):
+            pass
+    queue = json.loads((tmp_path / "settings.json").read_text(encoding="utf-8"))["queue"]
+    assert queue["outcome"] == "unavailable"
+
+
+def test_bad_options_past_the_argument_check_are_an_evaluation_error(tmp_path, monkeypatch):
+    monkeypatch.setenv("QUODEQ_QUEUE_CLASS", "nightly")
+    with pytest.raises(q.QueueOptionsError, match="not a queue class"):
+        with q.model_server_turn(_args(), tmp_path, "ollama", queue_dir=tmp_path / "q"):
+            pass

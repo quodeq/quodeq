@@ -10,7 +10,7 @@ providers pointed at the same server share one line, and ``localhost``,
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+import enum
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
@@ -57,6 +57,14 @@ def parse_queue_class(value: str | None) -> QueueClass | None:
         return None
 
 
+class QueueOutcome(enum.StrEnum):
+    """How the run's turn ended: it held the server, or it never started."""
+
+    HELD = "held"
+    TIMED_OUT = "timed_out"
+    UNAVAILABLE = "unavailable"
+
+
 @dataclass(slots=True)
 class QueueStats:
     """What the queue did to one run, for its settings record.
@@ -69,6 +77,7 @@ class QueueStats:
     queue_class: QueueClass
     exclusive: bool
     waited_s: float = 0.0
+    outcome: QueueOutcome = QueueOutcome.HELD
     yielded_s: float = 0.0
     yield_intervals: list[tuple[str, str]] = field(default_factory=list)
     waited_behind: int = 0
@@ -85,6 +94,7 @@ def queue_settings(stats: QueueStats) -> dict[str, Any]:
         "class": str(stats.queue_class),
         "exclusive": stats.exclusive,
         "waited_s": round(stats.waited_s, 3),
+        "outcome": str(stats.outcome),
         "yields": len(stats.yield_intervals),
         "yielded_s": round(stats.yielded_s, 3),
         "yield_intervals": [list(pair) for pair in stats.yield_intervals],

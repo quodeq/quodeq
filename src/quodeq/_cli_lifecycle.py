@@ -246,7 +246,7 @@ def _run_lifecycle_body(
     except (AnalysisError, EvaluationError) as exc:
         # RunLifecycleContext.__exit__ has already written state=failed.
         log_error(str(exc))
-        return 1
+        return getattr(exc, "exit_code", 1)  # QueueOptionsError: 2, like a bad flag
 
 
 def _announce_run(

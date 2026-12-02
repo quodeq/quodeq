@@ -42,6 +42,6 @@ def test_queue_settings_record():
     block = queue_settings(stats)
     assert block == {
         "server": "http://localhost:11434", "class": "automated", "exclusive": False,
-        "waited_s": 12.346, "yields": 2, "yielded_s": 34.5,
+        "waited_s": 12.346, "outcome": "held", "yields": 2, "yielded_s": 34.5,
         "yield_intervals": [["t1", "t2"], ["t3", "t4"]], "waited_behind": 2,
     }

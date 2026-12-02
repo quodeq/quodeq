@@ -62,4 +62,13 @@ def test_a_local_server_run_records_its_queue_block(run, monkeypatch):
     assert pipeline_calls == [1]
     queue = json.loads((run_dir / "settings.json").read_text(encoding="utf-8"))["queue"]
     assert queue["server"] == "http://localhost:11434" and queue["class"] == "manual"
-    assert queue["waited_s"] == 0 and queue["yields"] == 0
+    assert queue["waited_s"] == 0 and queue["yields"] == 0 and queue["outcome"] == "held"
+
+
+def test_bad_queue_options_at_run_start_exit_2(run, monkeypatch):
+    args, inputs, paths, pipeline_calls, run_dir = run
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
+    monkeypatch.delenv("AI_CMD", raising=False)
+    monkeypatch.setenv("QUODEQ_EXCLUSIVE", "maybe")
+    assert cli_evaluation.run_pipeline_with_cleanup(args, inputs, paths) == 2
+    assert pipeline_calls == [] and not (run_dir / ".pid").exists()

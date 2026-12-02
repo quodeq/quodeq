@@ -9,7 +9,9 @@ from quodeq.core.run.server_queue import (
     QueueClass, QueueRequest, QueueState, enqueue, release, try_acquire,
 )
 from quodeq.core.run.server_queue_policy import QueueStats
-from quodeq.services.model_server_queue import ServerLease, ServerQueueTimeout
+from quodeq.services.model_server_queue import (
+    MAX_FAILED_POLLS, ServerLease, ServerQueueTimeout, ServerQueueUnavailable,
+)
 
 _KEY = "http://localhost:11434"
 
@@ -82,7 +84,7 @@ def test_gives_up_after_the_timeout_and_leaves_the_line():
     lease = _lease(store, "me")
     with pytest.raises(ServerQueueTimeout, match="Gave up after waiting 15s"):
         lease.wait_turn(timeout_s=15)
-    assert store.state.waiting == ()
+    assert store.state.waiting == () and lease.stats.waited_s == 15.0
 
 
 def test_exclusive_waits_for_runs_already_in_line():
@@ -111,3 +113,33 @@ def test_release_counts_the_runs_that_waited_behind():
     store.state = enqueue(store.state, QueueRequest("m2", pid=3), "t1")
     lease.release()
     assert lease.stats.waited_behind == 1
+
+
+class _FlakyStore(_MemoryStore):
+    """Refuses the first *failures* changes, like a lock budget running out."""
+
+    def __init__(self, failures: int) -> None:
+        super().__init__()
+        self.failures = failures
+
+    def transact(self, change):
+        if self.failures:
+            self.failures -= 1
+            raise TimeoutError("lock budget exhausted")
+        return super().transact(change)
+
+
+def test_a_failed_poll_is_tried_again():
+    store = _FlakyStore(failures=2)
+    clock = _FakeClock()
+    lease = _lease(store, "me", clock=clock)
+    lease.wait_turn(timeout_s=None)
+    assert lease.held and clock.sleeps == 2
+
+
+def test_failing_polls_in_a_row_give_up():
+    store = _FlakyStore(failures=MAX_FAILED_POLLS + 5)
+    lease = _lease(store, "me")
+    with pytest.raises(ServerQueueUnavailable, match="lock budget exhausted"):
+        lease.wait_turn(timeout_s=None)
+    assert not lease.held
