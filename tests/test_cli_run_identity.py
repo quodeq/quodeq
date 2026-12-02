@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
+
+import pytest
 
 from quodeq.analysis.run_standards_record import standards_record
 from quodeq.analysis.runner import AnalysisOptions
@@ -24,10 +27,22 @@ def _standards(tmp_path):
     return compiled.parent, evaluators, prompts
 
 
-def _config(tmp_path, dimensions):
+def _config(tmp_path, dimensions, **options):
     standards, evaluators, prompts = _standards(tmp_path)
     return RunConfig(src=".", language="python", standards_dir=standards, evaluators_dir=evaluators,
-                     prompts_dir=prompts, options=AnalysisOptions(dimensions=dimensions))
+                     prompts_dir=prompts, options=AnalysisOptions(dimensions=dimensions, **options))
+
+
+@pytest.fixture(autouse=True)
+def _no_pool_model_from_the_shell(monkeypatch):
+    for name in ("SUBAGENT_MODEL", "QUODEQ_SUBAGENT_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def _run_dir(tmp_path):
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    return run_dir
 
 
 def test_standards_are_hashed_per_dimension(tmp_path):
@@ -76,3 +91,47 @@ def test_cloud_and_cli_providers_get_no_model_identity(tmp_path, monkeypatch):
     run_dir.mkdir()
     record_run_identity(_config(tmp_path, ["security"]), run_dir, provider="claude", model="opus")
     assert "model_identity" not in read_run_settings(run_dir)
+
+
+def test_a_server_that_breaks_mid_answer_never_stops_the_run(tmp_path, monkeypatch):
+    def broken(*_a, **_k):
+        raise http.client.IncompleteRead(b"{")
+
+    monkeypatch.setattr("quodeq.cli_run_identity.model_identity", broken)
+    monkeypatch.setattr("quodeq.cli_run_identity.standards_record", lambda _c: 1 / 0)
+    run_dir = _run_dir(tmp_path)
+    record_run_identity(_config(tmp_path, ["security"]), run_dir, provider="ollama", model="gemma4:26b")
+    record = read_run_settings(run_dir)
+    assert record["model_identity"]["unavailable"].startswith("IncompleteRead")
+    assert record["standards"]["unavailable"].startswith("ZeroDivisionError")
+
+
+def test_a_different_pool_model_gets_its_own_identity(tmp_path, monkeypatch):
+    asked = []
+
+    def fake_identity(provider, model, api_base, *, api_key=""):
+        asked.append(model)
+        return {"server": provider, "reachable": True, "requested": model}
+
+    monkeypatch.setattr("quodeq.cli_run_identity.model_identity", fake_identity)
+    monkeypatch.setenv("QUODEQ_SUBAGENT_MODEL", "small:4b")
+    run_dir = _run_dir(tmp_path)
+    record_run_identity(_config(tmp_path, ["security"], ai_model="big:27b"), run_dir,
+                        provider="ollama", model="big:27b")
+    record = read_run_settings(run_dir)
+    assert asked == ["big:27b", "small:4b"]
+    assert record["subagent_model_identity"]["requested"] == "small:4b"
+
+
+def test_the_pool_model_is_not_asked_when_the_server_did_not_answer(tmp_path, monkeypatch):
+    asked = []
+
+    def fake_identity(provider, model, api_base, *, api_key=""):
+        asked.append(model)
+        return {"server": provider, "reachable": False, "requested": model}
+
+    monkeypatch.setattr("quodeq.cli_run_identity.model_identity", fake_identity)
+    run_dir = _run_dir(tmp_path)
+    config = _config(tmp_path, ["security"], ai_model="big:27b", subagent_model="small:4b")
+    record_run_identity(config, run_dir, provider="ollama", model="big:27b")
+    assert asked == ["big:27b"] and "subagent_model_identity" not in read_run_settings(run_dir)
