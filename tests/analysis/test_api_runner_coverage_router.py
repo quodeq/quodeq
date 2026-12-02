@@ -242,6 +242,23 @@ def test_call_line_counts_parsed_kept_and_dropped(tmp_path, monkeypatch, api_con
     assert drops["outside_call"] == 1  # main.py resolved to src/main.py; other.py is outside the call
 
 
+def test_a_deferred_cut_answer_counts_bare_names_as_carried(tmp_path, monkeypatch, api_config):
+    from dataclasses import replace  # noqa: PLC0415
+
+    from quodeq.data.fs.file_records_store import read_calls  # noqa: PLC0415
+
+    from ._api_runner_helpers import _mock_raw_client_finish  # noqa: PLC0415
+
+    request, run_dir = _logged_request(tmp_path, monkeypatch)
+    answer = json.dumps({"findings": [_finding("main.py", 5), _finding("other.py", 9)]})
+    with patch("openai.OpenAI") as mock_oa:
+        mock_oa.return_value.__enter__.return_value = _mock_raw_client_finish(answer, "length")
+        assert run_api_analysis(request=replace(request, defer_truncated=True), config=api_config) is True
+    (line,) = read_calls(run_dir, "security")
+    assert line["status"] == "deferred" and line["drops"]["kept"] is None
+    assert line["drops"]["outside_call"] == 1  # main.py is src/main.py, carried; other.py is not
+
+
 def test_fatal_call_line_keeps_duration_and_error_class(tmp_path, monkeypatch, api_config):
     import httpx  # noqa: PLC0415
     import openai  # noqa: PLC0415

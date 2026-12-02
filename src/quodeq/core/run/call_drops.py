@@ -3,14 +3,21 @@
 Parsing keeps the findings that validate and drops the rest with a reason
 (``field:error_type``); routing then drops a finding already written
 (``duplicate``). A finding that names a file the call did not carry is
-written as it is, so it is counted (``outside_call``) and not dropped.
+written as it is, so it is counted (``outside_call``) and not dropped. A
+bare file name (``a.py``) that matches the name of a carried path counts as
+carried, as routing resolves it, so an answer that was not routed (cut, and
+sent again) is counted the same way.
 
-Per call: ``parsed`` finding-shaped values in the answer, ``valid`` after
-validation and the snippet re-ask, ``repaired`` by that re-ask, ``kept``
-(written), ``dropped`` and ``reasons``. A reason counts a failed
+Per call: ``parsed`` finding-shaped values in the answer, ``repaired``
+findings the snippet re-ask added, ``valid`` after both, ``kept``
+(written), ``dropped`` and ``reasons``. ``dropped`` counts the answer's own
+findings that failed validation, a snippetless one the re-ask recovered
+included (its recovery is in ``repaired``), plus routing's duplicates, so
+``parsed + repaired == kept + dropped`` (``valid + dropped`` before
+routing, and for an answer that was not written). A reason counts a failed
 constraint, so one invalid finding that fails several adds to several
-reasons; ``dropped`` counts findings. ``kept`` is None for an answer that
-was not written (cut, and its files are sent again).
+reasons. ``kept`` is None for an answer that was not written (cut, and its
+files are sent again).
 """
 from __future__ import annotations
 
@@ -18,6 +25,12 @@ from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 REASON_DUPLICATE = "duplicate"
+
+
+def _carried(file: object, carried: set[str], names: set[str]) -> bool:
+    if not isinstance(file, str):
+        return False
+    return file in carried or ("/" not in file and file in names)
 
 
 def call_drops(
@@ -33,6 +46,7 @@ def call_drops(
     if duplicates:
         reasons[REASON_DUPLICATE] = reasons.get(REASON_DUPLICATE, 0) + duplicates
     carried = set(files)
+    names = {path.replace("\\", "/").rsplit("/", 1)[-1] for path in files}
     return {
         "parsed": int(parse.get("parsed") or 0),
         "valid": valid,
@@ -40,7 +54,7 @@ def call_drops(
         "kept": written,
         "dropped": int(parse.get("dropped") or 0) + duplicates,
         "reasons": reasons,
-        "outside_call": sum(1 for f in findings if f.get("file") not in carried),
+        "outside_call": sum(1 for f in findings if not _carried(f.get("file"), carried, names)),
     }
 
 
