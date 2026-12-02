@@ -1,0 +1,87 @@
+"""Write the run-level part of ``settings.json`` when an evaluation starts.
+
+What the run was set up with after flags, environment and defaults were
+resolved: provider, model, effort, pool size, time limit, the strict exit
+code and the quodeq version. What each model call sends is added later by
+the analysis layer (``analysis/api_call_settings``), once the calls exist.
+"""
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import quodeq
+from quodeq._cli_env import ENV_REQUIRE_COMPLETE, cli_environ, resolve_require_complete
+from quodeq.analysis.runner import RunConfig
+from quodeq.core.run.settings import value_source
+from quodeq.data.fs.run_settings_store import write_run_settings
+from quodeq.shared.constants import DEFAULT_TIME_LIMIT
+
+_logger = logging.getLogger(__name__)
+
+_ENV_TIME_LIMIT = ("QUODEQ_TIME_LIMIT", "QUODEQ_POOL_BUDGET")
+_ENV_EFFORT = "AI_EFFORT"
+_ENV_MODEL = "AI_MODEL"
+_N_SUBAGENTS_FLAGS = ("--n-subagents", "--max-subagents")
+
+
+def _flag_given(argv: Sequence[str], names: Sequence[str]) -> bool:
+    """True when one of *names* is on the command line, as ``--x v`` or ``--x=v``."""
+    return any(a in names or a.split("=", 1)[0] in names for a in argv)
+
+
+def run_settings(
+    args: argparse.Namespace, config: RunConfig, *, provider: str | None, model: str | None,
+    env: Mapping[str, str] | None = None, argv: Sequence[str] | None = None,
+) -> tuple[dict[str, Any], dict[str, str]]:
+    """The run-level settings and where each came from (``flag``, ``env``, ``default``)."""
+    environ = cli_environ(env)
+    argv = sys.argv[1:] if argv is None else argv
+    opts = config.options
+    time_limit = opts.time_limit
+    run = {
+        "quodeq_version": quodeq.__version__,
+        "provider": provider,
+        "model": opts.ai_model or model,
+        "subagent_model": opts.subagent_model,
+        "effort": opts.ai_effort,
+        "n_subagents": opts.max_subagents,
+        # None means no limit was chosen: the default applies and the pool
+        # may widen it (each widening lands in status.json's deadline_at).
+        "time_limit_s": DEFAULT_TIME_LIMIT if time_limit is None else time_limit,
+        "time_limit_auto": time_limit is None,
+        "require_complete": resolve_require_complete(args, env=env),
+        "clean_scan": not opts.incremental,
+        "verify_findings": opts.verify_findings,
+        "failure_streak_threshold": opts.failure_streak_threshold,
+        "agent_failure_streak_limit": opts.agent_failure_streak_limit,
+        "dimensions": list(opts.dimensions or []),
+    }
+    sources = {
+        "model": value_source(flag=False, env=bool(environ.get(_ENV_MODEL))),
+        "effort": value_source(flag=False, env=bool(environ.get(_ENV_EFFORT))),
+        "n_subagents": value_source(flag=_flag_given(argv, _N_SUBAGENTS_FLAGS), env=False),
+        "time_limit_s": value_source(
+            flag=getattr(args, "pool_budget", None) is not None,
+            env=any(environ.get(v) is not None for v in _ENV_TIME_LIMIT),
+        ),
+        "require_complete": value_source(
+            flag=bool(getattr(args, "require_complete", False)), env=bool(environ.get(ENV_REQUIRE_COMPLETE)),
+        ),
+    }
+    return run, sources
+
+
+def record_run_settings(
+    args: argparse.Namespace, config: RunConfig, run_dir: Path, *, provider: str | None, model: str | None,
+) -> None:
+    """Write the run's settings record; a failed write is logged and the run goes on."""
+    run, sources = run_settings(args, config, provider=provider, model=model)
+    try:
+        write_run_settings(run_dir, run, sources)
+    except (OSError, TypeError, ValueError) as exc:
+        _logger.warning("Could not record the run settings in %s: %s", run_dir, exc)
