@@ -15,6 +15,7 @@ from typing import Any, TYPE_CHECKING
 import httpx
 import openai
 
+from quodeq.analysis.api_call_evidence import failed_call
 from quodeq.analysis._api_response import CallOutcome, finish_call, repair_snippetless
 from quodeq.analysis._api_schema import SYSTEM_PROMPT
 from quodeq.analysis._api_thinking import REASONING_OFF
@@ -283,7 +284,7 @@ def call_api(
             response = client.chat.completions.create(**create_kwargs)
         except (openai.OpenAIError, httpx.HTTPError) as exc:
             _handle_call_exception(exc, config, start)
-            return CallOutcome([], was_lossy=True)
+            return failed_call(exc, start)
 
         choice = response.choices[0] if response.choices else None
         finish_reason = getattr(choice, "finish_reason", None)
