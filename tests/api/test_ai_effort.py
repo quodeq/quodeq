@@ -127,3 +127,28 @@ class TestEvaluateRoute:
     def test_rejection_lists_the_accepted_levels(self, tmp_path: Path) -> None:
         _, _, body = self._post(tmp_path, {"aiCmd": "codex", "aiEffort": "bogus"})
         assert body["error"] == "Unsupported effort. This provider accepts: low, medium, high, xhigh, max, ultra."
+
+    @pytest.mark.parametrize(("effort", "accepted"), [("low", False), ("on", True), ("none", True)])
+    def test_a_local_model_is_checked_against_its_own_levels(
+        self, tmp_path: Path, effort: str, accepted: bool,
+    ) -> None:
+        with patch("quodeq.api._evaluation_helpers.model_thinking_values", return_value=[False, True]):
+            status, _, body = self._post(tmp_path, {"aiCmd": "ollama", "aiModel": "gemma", "aiEffort": effort})
+        if accepted:
+            assert status == HTTPStatus.ACCEPTED
+        else:
+            assert (status, body["error"]) == (HTTPStatus.BAD_REQUEST, "Unsupported effort. This model accepts: none, on.")
+
+    def test_the_model_server_is_not_asked_on_default(self, tmp_path: Path) -> None:
+        with patch("quodeq.api._evaluation_helpers.model_thinking_values") as ask:
+            status, _, _ = self._post(tmp_path, {"aiCmd": "ollama", "aiModel": "gemma"})
+        assert status == HTTPStatus.ACCEPTED
+        ask.assert_not_called()
+
+    def test_the_pool_model_is_checked_too(self, tmp_path: Path) -> None:
+        by_model = {"qwen": [False, "low"], "gemma": [False, True]}
+        with patch("quodeq.api._evaluation_helpers.model_thinking_values", side_effect=lambda _p, m: by_model[m]):
+            status, _, body = self._post(
+                tmp_path, {"aiCmd": "ollama", "aiModel": "qwen", "subagentModel": "gemma", "aiEffort": "low"},
+            )
+        assert (status, body["error"]) == (HTTPStatus.BAD_REQUEST, "Unsupported effort. This model accepts: none, on.")

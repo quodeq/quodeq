@@ -18,6 +18,7 @@ from quodeq.shared.constants import CC_PHASE_DEADLINE_EXTENDED, DEFAULT_TIME_LIM
 from quodeq.shared.logging import log_info, log_warning
 from quodeq.shared.utils import get_ai_cmd
 from quodeq.core.utils.numbers import clamp
+from quodeq.core.run.run_models import pool_model
 
 _MAX_FILES_PER_AGENT = 30
 _MAX_FILES_PER_AGENT_CAP = 50
@@ -146,7 +147,7 @@ def _build_pool_config(
 ) -> AnalysisConfig:
     """Build the per-launch AnalysisConfig for this pool."""
     compiled_dir = (config.standards_dir / "compiled") if config.standards_dir else None
-    subagent_model = config.options.subagent_model or default_subagent_model(env) or config.options.ai_model
+    subagent_model = pool_model(config.options.subagent_model, default_subagent_model(env), config.options.ai_model)
     return AnalysisConfig(
         **shared_analysis_config_kwargs(config),
         compiled_dir=compiled_dir,

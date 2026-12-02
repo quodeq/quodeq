@@ -10,15 +10,17 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 import quodeq
 from quodeq._cli_env import ENV_REQUIRE_COMPLETE, cli_environ, resolve_require_complete
+from quodeq.analysis.effort import run_model_levels
 from quodeq.analysis.runner import RunConfig
 from quodeq.core.run.settings import value_source
 from quodeq.data.fs.run_settings_store import write_run_settings
+from quodeq.llm_bridge.thinking_levels import model_thinking_values
 from quodeq.shared.constants import DEFAULT_TIME_LIMIT
 
 _logger = logging.getLogger(__name__)
@@ -78,9 +80,21 @@ def run_settings(
 
 def record_run_settings(
     args: argparse.Namespace, config: RunConfig, run_dir: Path, *, provider: str | None, model: str | None,
+    thinking_values: Callable[..., Sequence[object] | None] = model_thinking_values,
 ) -> None:
-    """Write the run's settings record; a failed write is logged and the run goes on."""
+    """Write the run's settings record; a failed write is logged and the run goes on.
+
+    *thinking_values* asks the model server which levels a model has
+    (``llm_bridge``'s adapter; the test suite replaces it, see tests/conftest.py).
+    """
     run, sources = run_settings(args, config, provider=provider, model=model)
+    # What the effort was chosen from, per model the run calls: the model's
+    # own levels when its server lists them (source "model"), else the provider's.
+    opts = config.options
+    run["effort_levels"] = [
+        {"model": entry.model, "levels": list(entry.offered.levels), "source": entry.offered.source}
+        for entry in run_model_levels(provider, opts.ai_model or model, opts.subagent_model, cli_environ(), thinking_values)
+    ]
     try:
         write_run_settings(run_dir, run, sources)
     except (OSError, TypeError, ValueError) as exc:

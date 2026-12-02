@@ -11,8 +11,10 @@ from flask import Response, request
 
 from quodeq.api._constants import CODE_INVALID_INPUT
 from quodeq.api.helpers import ClientMessageError, json_error
-from quodeq.core.run.effort import effort_error
+from quodeq.core.run.effort import models_effort_error, models_effort_levels
+from quodeq.core.run.run_models import pool_model, run_models
 from quodeq.core.types.provider import ProviderType
+from quodeq.llm_bridge.thinking_levels import model_thinking_values
 from quodeq.services.tooling_mixin import get_allowed_client_ids as _get_allowed_ai_cmds
 from quodeq.shared.cmd_path_policy import ai_cmd_path_error  # noqa: F401 — re-export/patch target
 from quodeq.shared.repo import mask_userinfo
@@ -131,13 +133,26 @@ def validate_ai_cmd(ai_cmd: str | None, env: dict[str, str] | None = None) -> tu
 
 def validate_ai_effort(
     ai_cmd: str | None, ai_effort: str | None, provider_configs: Mapping[str, dict],
+    *, model: str | None = None, subagent_model: str | None = None,
 ) -> tuple[Response, int] | None:
-    """An effort must be one of the provider's ``effort_levels`` (``core.run.effort``).
+    """An effort must be offered by every model the run will call (its own and
+    its pool's, ``core.run.run_models``), or be in the provider's
+    ``effort_levels`` where the server cannot tell (``core.run.effort``).
 
-    The error names the accepted levels, never the requested value, so
-    nothing from the request is echoed back.
+    The pool model has no environment override here: the run started from
+    this request is handed SUBAGENT_MODEL (``services._evaluation_env``). The
+    server is only asked when an effort is set. The error names the accepted
+    levels, never the requested effort or model, so nothing from the request
+    is echoed back.
     """
-    message = effort_error(ai_cmd, ai_effort, provider_configs)
+    if not ai_effort:
+        return None
+    provider_cfg = provider_configs.get(ai_cmd or "", {})
+    models = run_models(provider_cfg, model, pool_model(subagent_model, None, model))
+    levels = models_effort_levels(
+        ai_cmd, provider_configs, models, lambda name: model_thinking_values(ai_cmd, name),
+    )
+    message = models_effort_error(ai_effort, levels, name_model=False)
     return None if message is None else json_error(message, HTTPStatus.BAD_REQUEST, CODE_INVALID_INPUT)
 
 

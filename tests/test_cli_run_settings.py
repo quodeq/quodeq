@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import socket
 
 from quodeq.cli_run_settings import record_run_settings, run_settings
 from quodeq.analysis.runner import AnalysisOptions
@@ -46,7 +47,35 @@ def test_environment_values_are_marked_env():
 
 def test_record_writes_settings_json(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.argv", ["quodeq", "evaluate"])
-    record_run_settings(_args(), _config(), tmp_path, provider="ollama", model="gemma")
+    record_run_settings(_args(), _config(), tmp_path, provider="ollama", model="gemma",
+                        thinking_values=lambda *_: None)
     record = read_run_settings(tmp_path)
     assert record["run"]["provider"] == "ollama"
     assert "quodeq_version" in record["run"]
+    assert record["run"]["effort_levels"] == [
+        {"model": "gemma", "levels": ["none", "minimal", "low", "medium", "high"], "source": "provider"}]
+
+
+def test_record_states_the_levels_each_model_offered(tmp_path, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["quodeq", "evaluate"])
+    by_model = {"gemma4": [False, True], "qwen": [False, "low"]}
+    record_run_settings(_args(), _config(ai_effort="none", subagent_model="qwen"), tmp_path, provider="ollama",
+                        model="gemma4", thinking_values=lambda _p, model: by_model[model])
+    record = read_run_settings(tmp_path)
+    assert record["run"]["effort_levels"] == [
+        {"model": "gemma4", "levels": ["none", "on"], "source": "model"},
+        {"model": "qwen", "levels": ["none", "low"], "source": "model"},
+    ]
+
+
+def test_recording_with_the_real_adapter_opens_no_socket(tmp_path, monkeypatch):
+    """The autouse guard (tests/_offline_thinking_levels.py) keeps every run
+    record off a real Ollama; without it this test fails."""
+    monkeypatch.setattr("sys.argv", ["quodeq", "evaluate"])
+
+    def refuse(*_a, **_k):
+        raise AssertionError("a test opened a socket")
+
+    monkeypatch.setattr(socket.socket, "connect", refuse)
+    record_run_settings(_args(), _config(), tmp_path, provider="ollama", model="gemma")
+    assert read_run_settings(tmp_path)["run"]["effort_levels"][0]["source"] == "provider"

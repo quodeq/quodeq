@@ -31,6 +31,7 @@ from quodeq.api.terminal_routes import register_terminal_routes
 from quodeq.api.routes_findings import register_findings_routes
 from quodeq.api.routes_findings_by_type import register_findings_by_type_routes
 from quodeq.api.llm_bridge_routes import register_llm_bridge_routes
+from quodeq.api.routes_effort_levels import register_effort_level_routes
 from quodeq.api.routes_rescore import register_rescore_routes
 from quodeq.api.routes_update import register_update_routes
 from quodeq.api.routes_menubar import register_menubar_routes
@@ -97,6 +98,7 @@ def register_all_routes(
     register_grade_formula_routes(app)
     register_storage_routes(app, provider, env)
     register_llm_bridge_routes(app)
+    register_effort_level_routes(app)
     if log_buffer:
         register_log_routes(app, log_buffer)
     register_update_routes(app)

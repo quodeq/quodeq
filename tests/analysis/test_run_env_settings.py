@@ -82,7 +82,7 @@ class TestApiCallSettingsReachTheClient:
         assert body["reasoning_effort"] == "none"
         assert body["chat_template_kwargs"] == {"enable_thinking": False}
 
-    @pytest.mark.parametrize("effort", ["minimal", "low", "medium", "high"])
+    @pytest.mark.parametrize("effort", ["on", "minimal", "low", "medium", "high", "xhigh", "max"])
     def test_ai_effort_sets_the_thinking_level_from_the_first_call(self, tmp_path, monkeypatch, effort):
         """The effort picked for a local model reaches it the way a CLI's does."""
         monkeypatch.setenv("AI_EFFORT", effort)

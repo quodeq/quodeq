@@ -69,7 +69,10 @@ def _validate_start_payload(payload: dict) -> Response | tuple[Response, int] | 
     )
     if model_error is not None:
         return model_error
-    return validate_ai_effort(ai_cmd, payload.get("aiEffort") or None, get_provider_configs())
+    return validate_ai_effort(
+        ai_cmd, payload.get("aiEffort") or None, get_provider_configs(),
+        model=payload.get("aiModel") or None, subagent_model=payload.get("subagentModel") or None,
+    )
 
 
 @dataclass(frozen=True)
