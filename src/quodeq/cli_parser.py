@@ -5,6 +5,7 @@ import argparse
 
 from quodeq import __version__
 from quodeq.cli_evaluate_help import EVALUATE_EPILOG
+from quodeq.cli_queue_args import add_queue_args
 from quodeq.core.types.severity import SEVERITY_ORDER
 from quodeq.shared.utils import get_evaluations_dir
 
@@ -141,6 +142,7 @@ def _add_evaluate_args(parser: argparse.ArgumentParser) -> None:
     )
     _add_evaluate_run_args(parser)
     _add_evaluate_scope_args(parser)
+    add_queue_args(parser)
     _add_evaluate_sarif_args(parser)
 
 

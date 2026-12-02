@@ -17,7 +17,8 @@ progress lines:
 
 exit codes:
   0  the run finished; a run cut by --time-limit keeps what it read
-  1  the run could not start or failed
+  1  the run could not start or failed, or gave up waiting for the
+     model server (--queue-timeout)
   2  bad arguments, or an AI_EFFORT the provider does not take
   4  a dimension stopped after files failed in a row; its report covers
      only the files read before that
