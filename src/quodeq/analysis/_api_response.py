@@ -45,6 +45,7 @@ class CallOutcome(NamedTuple):
     # ``reasons``. The runner adds what routing dropped (``call_drops``).
     drops: Mapping[str, object] | None = None
     repair: Mapping[str, object] | None = None  # the re-ask's duration_s and raw usage (``RepairReask``)
+    cut: Mapping[str, str] | None = None  # a cut answer's raw text (``api_call_evidence.cut_answer``)
 
 
 # Instruction for the repair re-ask: the model already holds the source (the

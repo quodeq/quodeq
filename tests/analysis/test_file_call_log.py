@@ -18,7 +18,7 @@ def _request(run_dir, **overrides):
 def _outcome(**overrides):
     values = {"was_lossy": False, "truncated": False, "finish_reason": "stop", "duration_s": 4.2,
               "usage": SimpleNamespace(completion_tokens=300), "error": None,
-              "drops": None, "findings": [], "repair": None}
+              "drops": None, "findings": [], "repair": None, "cut": None}
     values.update(overrides)
     return SimpleNamespace(**values)
 

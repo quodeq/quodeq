@@ -5,6 +5,13 @@ tokens, and the kind of failure matters when reading a run back: a read
 timeout (the server took too long to answer) is a different story from a
 refused connection or a 500 (``call_error``, ``error_usage``). Requires
 the ``quodeq[api]`` extra.
+
+An answer cut by the output cap (``finish_reason == "length"``) keeps its
+raw text and, when the server returns it apart from the answer, its
+thinking text (``reasoning`` on Ollama's /v1, ``reasoning_content`` on
+llama.cpp and vLLM), so a loop can be told from a long answer
+(``cut_answer``). Nothing of the prompt. ``cut_answer_log`` stores it,
+secret-redacted and bounded.
 """
 from __future__ import annotations
 
@@ -19,6 +26,8 @@ from quodeq.analysis._api_response import CallOutcome, repair_snippetless
 
 _TOKEN_KEYS = ("prompt_tokens", "completion_tokens", "total_tokens")
 _MAX_CAUSES = 5  # SDK error -> transport error -> socket error is three deep
+FINISH_REASON_LENGTH = "length"
+_REASONING_FIELDS = ("reasoning_content", "reasoning")
 
 
 def _causes(exc: BaseException) -> list[BaseException]:
@@ -91,3 +100,23 @@ class RepairReask:
         found = repair_snippetless(self._client, self._create_kwargs, self._model, repairable, usage_sink=usage)
         self.record = {"duration_s": round(time.monotonic() - start, 3), "usage": usage[0] if usage else None}
         return found
+
+
+def _reasoning_text(message: Any) -> str:
+    extra = getattr(message, "model_extra", None)
+    for name in _REASONING_FIELDS:
+        value = getattr(message, name, None)
+        if not isinstance(value, str) and isinstance(extra, dict):
+            value = extra.get(name)
+        if isinstance(value, str) and value:
+            return value
+    return ""
+
+
+def cut_answer(choice: Any, finish_reason: str | None) -> dict[str, str] | None:
+    """``{"text", "reasoning"}`` of a cut answer's *choice*, None when it was not cut."""
+    if finish_reason != FINISH_REASON_LENGTH or choice is None:
+        return None
+    message = getattr(choice, "message", None)
+    text = getattr(message, "content", None)
+    return {"text": text if isinstance(text, str) else "", "reasoning": _reasoning_text(message)}

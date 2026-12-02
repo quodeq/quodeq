@@ -15,7 +15,7 @@ from typing import Any, TYPE_CHECKING
 import httpx
 import openai
 
-from quodeq.analysis.api_call_evidence import RepairReask, failed_call
+from quodeq.analysis.api_call_evidence import RepairReask, cut_answer, failed_call
 from quodeq.analysis._api_response import CallOutcome, finish_call
 from quodeq.analysis._api_schema import SYSTEM_PROMPT
 from quodeq.analysis._api_thinking import REASONING_OFF
@@ -296,4 +296,5 @@ def call_api(
             if config.repair_enabled else None
         )
         counter = _resolve_drop_counter(config)
-        return finish_call(config.model, finish_reason, text, start, reask=reask, counter=counter)._replace(usage=getattr(response, "usage", None))
+        return finish_call(config.model, finish_reason, text, start, reask=reask, counter=counter)._replace(
+            usage=getattr(response, "usage", None), cut=cut_answer(choice, finish_reason))
