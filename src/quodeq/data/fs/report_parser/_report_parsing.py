@@ -101,6 +101,9 @@ def parse_report_json(json_path: Path) -> dict[str, Any] | None:
         "filesFailed": data.get("filesFailed"),
         "filesNotReached": data.get("filesNotReached"),
         "filesExcluded": data.get("filesExcluded"),
+        # The settings the run actually ran with (settings.json); absent on
+        # reports written before the record existed.
+        "runSettings": data.get("runSettings"),
         # Findings that never reached scoring because they named a principle
         # outside the standard. Same trust-signal tier as the coverage numbers;
         # reports written before this field default to 0 (nothing known dropped).

@@ -11,6 +11,7 @@ from quodeq.core.evidence.model import Evidence
 from quodeq.shared.json_state import dump_json_and_replace
 from quodeq.shared.validation import validate_path_segment
 
+from quodeq.data.fs.run_settings_store import read_run_settings
 from quodeq.data.fs.dimension_report.report_assembly import build_full_report, build_dashboard_report
 
 _logger = logging.getLogger(__name__)
@@ -62,4 +63,9 @@ def write_dimension_report(
 
     report = build_dashboard_report(evidence, scores)
     report["dimension"] = dimension
+    # The settings the run actually ran with; the report lives in
+    # <run_dir>/evaluation, the record in <run_dir>/settings.json.
+    run_settings = read_run_settings(output_dir.parent)
+    if run_settings is not None:
+        report["runSettings"] = run_settings
     persist_json(report, output_dir / f"{dimension}.json")
