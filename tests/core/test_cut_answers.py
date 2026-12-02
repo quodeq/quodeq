@@ -51,7 +51,8 @@ def test_distinct_findings_for_one_file_sit_in_between():
 def test_the_measure_is_deterministic_and_bounded():
     text = " ".join(_sentence(i) for i in range(50)) + "abc" * 3000
     assert tail_repetition(text) == tail_repetition(text)
-    assert tail_repetition("") == 0.0 and tail_repetition("short") == 0.0
+    assert tail_repetition("") is None and tail_repetition("short") is None
+    assert tail_repetition("x" * 64) is None and tail_repetition("x" * 65) == 1.0
 
 
 def test_the_cut_fell_in_the_answer_when_it_had_begun():

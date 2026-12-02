@@ -59,6 +59,7 @@ def test_a_cut_shared_call_is_not_a_runaway_and_numbers_go_up(tmp_path):
         record_model_call(_request(tmp_path, ("a.py", "b.py")), _CONFIG, _outcome({"text": "x", "reasoning": ""}))
     lines = read_calls(tmp_path, "security")
     assert [c["runaway"] for c in lines] == [False, False]
+    assert [c["tail_repetition"] for c in lines] == [None, None]  # one character: not measurable
     assert [c["cut_answer"]["path"] for c in lines] == [
         "file_records/security.cut/1.json", "file_records/security.cut/2.json"]
 

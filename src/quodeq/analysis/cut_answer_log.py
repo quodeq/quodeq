@@ -1,8 +1,8 @@
 """Keep the text of answers the output cap cut, and say on the call line what it looked like.
 
 For a call whose answer ended with ``finish_reason == "length"`` the call
-line gets ``tail_repetition`` (``core/run/cut_answers``) of the stream the
-cap fell in (``tail_stream``: ``text`` or ``reasoning``), so a loop shows
+line gets ``tail_repetition`` (``core/run/cut_answers``, null when the
+stream is too short to measure) of the stream the cap fell in (``tail_stream``: ``text`` or ``reasoning``), so a loop shows
 without opening anything, and ``cut_answer``: where its text was kept
 (``file_records/<dim>.cut/<n>.json``), how long each stream was and
 whether it was clipped, or ``skipped`` with why when the run's budget for
