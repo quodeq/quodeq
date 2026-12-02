@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 
 from quodeq import __version__
+from quodeq.cli_evaluate_help import EVALUATE_EPILOG
 from quodeq.core.types.severity import SEVERITY_ORDER
 from quodeq.shared.utils import get_evaluations_dir
 
@@ -15,28 +16,6 @@ _MODE_NUMERICAL = "numerical"
 _MODE_GRADES = "grades"
 _OUTPUT_FLAG = "--output"
 _DRY_RUN_FLAG = "--dry-run"
-
-# Spells out the single-letter counters in the progress lines the scan emits.
-# They are abbreviated there to keep the line readable at a glance.
-_EVALUATE_EPILOG = """\
-progress lines:
-  [security] 1m30s | 13 v · 316 c · 4 s · 2 u | files 105/200 | 5 agents
-
-  v  violations found so far
-  c  compliance findings found so far
-  s  suppressed: findings you already dismissed or deleted, not counted in v
-  u  unmapped: findings quarantined for naming a principle outside the
-     standard, not counted in v either
-
-  s and u only appear when non-zero.
-
-exit codes:
-  0  the run finished; a run cut by --time-limit keeps what it read
-  1  the run could not start or failed
-  2  bad arguments
-  4  a dimension stopped after files failed in a row; its report covers
-     only the files read before that
-"""
 
 
 def _add_output_args(parser: argparse.ArgumentParser) -> None:
@@ -83,6 +62,11 @@ def _add_evaluate_run_args(parser: argparse.ArgumentParser) -> None:
         dest="pool_budget", type=int, default=None,
         help="Total evaluation time limit in seconds (0 = unlimited; default: 600). "
              "--pool-budget is a deprecated alias.",
+    )
+    parser.add_argument(
+        "--require-complete", action="store_true", dest="require_complete",
+        help="Exit with 5 when the run leaves any file unread (time limit, failed files, "
+             "dimensions not reached). Also QUODEQ_REQUIRE_COMPLETE=1.",
     )
     parser.add_argument(
         "--clean-scan", action="store_true", dest="clean_scan",
@@ -286,7 +270,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     evaluate_parser = subparsers.add_parser(
         "evaluate", help="Run evaluation (auto-detects language)",
-        epilog=_EVALUATE_EPILOG,
+        epilog=EVALUATE_EPILOG,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     _add_evaluate_args(evaluate_parser)

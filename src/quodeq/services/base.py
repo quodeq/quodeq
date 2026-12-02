@@ -31,6 +31,8 @@ class EvaluationOptions:
     verify_findings: bool = True
     max_subagents: int = DEFAULT_MAX_SUBAGENTS
     time_limit: int = DEFAULT_TIME_LIMIT
+    # Exit non-zero when the run leaves any file unread (--require-complete).
+    require_complete: bool = False
     clean_scan: bool = False
     branch: str | None = None
     scope_path: str | None = None

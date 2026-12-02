@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from quodeq.core.run.coverage import Coverage, format_coverage
-from quodeq.core.run.exit_code import RunExitCode, run_exit_code
+from quodeq.core.run.coverage import Coverage, format_coverage, reason_label
+from quodeq.core.run.exit_code import RunExitCode, RunOutcome, run_exit_code
 from quodeq.data.fs.dimensions_state_store import read_dimensions
 from quodeq.data.fs.run_status_store import read_status
 from quodeq.shared.logging import log_error
@@ -45,22 +45,37 @@ def run_coverage_line(run_dir: Path) -> str | None:
     return f"Coverage: {format_coverage(coverage, status.get('exit_reason'), unit='file analyses')}"
 
 
-def finish_run(run_dir: Path, pipeline_code: int) -> int:
+def finish_run(run_dir: Path, pipeline_code: int, *, require_complete: bool = False) -> int:
     """Print the run's coverage line and return the process exit code.
 
     A run that finished with a dimension stopped by failures in a row
-    returns ``RunExitCode.STOPPED_BY_FAILURES`` with a line saying so; a run
-    cut by the time limit still returns 0.
+    returns ``RunExitCode.STOPPED_BY_FAILURES``; with *require_complete*,
+    any other run that left files unread returns ``RunExitCode.INCOMPLETE``.
+    Either way one line says why. A run cut by the time limit otherwise
+    still returns 0.
     """
     line = run_coverage_line(run_dir)
     if line is not None:
         print(line)
     status = read_status(run_dir) or {}
-    dimensions = read_dimensions(run_dir).get("dimensions") or {}
-    code = run_exit_code(pipeline_code, status.get("exit_reason"), dimensions)
+    outcome = RunOutcome(
+        exit_reason=status.get("exit_reason"),
+        dimensions=read_dimensions(run_dir).get("dimensions") or {},
+        coverage=Coverage.from_dict(status.get("coverage")),
+    )
+    code = run_exit_code(pipeline_code, outcome, require_complete=require_complete)
     if code == RunExitCode.STOPPED_BY_FAILURES:
         log_error(
             f"Run incomplete: a dimension stopped after files failed in a row (exit code {code}). "
             "The report covers only the files read before that."
         )
+    elif code == RunExitCode.INCOMPLETE:
+        log_error(f"Run incomplete (--require-complete, exit code {code}): {_incomplete_detail(outcome)}.")
     return code
+
+
+def _incomplete_detail(outcome: RunOutcome) -> str:
+    """The coverage and the reason, for the --require-complete line."""
+    if outcome.coverage is not None:
+        return format_coverage(outcome.coverage, outcome.exit_reason, unit="file analyses")
+    return reason_label(outcome.exit_reason) or "a dimension did not finish"

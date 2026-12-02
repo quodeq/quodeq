@@ -6,15 +6,19 @@
 | 1 | The run could not start or failed. |
 | 2 | Bad command-line arguments (argparse). |
 | 4 | The run finished but a dimension stopped after files failed in a row: its report rests on part of the files. |
+| 5 | ``--require-complete`` was asked and the run left files unread: time limit, failed files, or dimensions not reached. |
 
 3 is ``quodeq status``'s "not running", so ``evaluate`` does not use it.
 """
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from enum import IntEnum
 from typing import Any
 
+from quodeq.core.run.coverage import Coverage
+from quodeq.core.run.dimensions import DimState
 from quodeq.core.run.exit_reason import ExitReason
 
 # Why a dimension was left INCOMPLETE when the failure-streak breaker stopped
@@ -29,6 +33,39 @@ class RunExitCode(IntEnum):
     OK = 0
     ERROR = 1
     STOPPED_BY_FAILURES = 4
+    INCOMPLETE = 5
+
+
+# Run reasons that mean files were left unread even when no coverage record says so.
+_INCOMPLETE_RUN_REASONS = frozenset({
+    ExitReason.TIME_LIMIT, ExitReason.DEADLINE, ExitReason.FAILURE_STREAK, "incomplete_dimensions",
+})
+
+
+@dataclass(frozen=True, slots=True)
+class RunOutcome:
+    """What a finished run recorded about itself, as the exit code reads it."""
+
+    exit_reason: str | None
+    dimensions: Mapping[str, Any]
+    coverage: Coverage | None = None
+
+
+def is_incomplete(outcome: RunOutcome) -> bool:
+    """True when the run left any file unread, for any reason.
+
+    Covers a coverage record short of its total (files failed or not
+    reached), a dimension that did not finish, and a run reason that says
+    the run stopped early.
+    """
+    if outcome.coverage is not None and not outcome.coverage.complete:
+        return True
+    if outcome.exit_reason in _INCOMPLETE_RUN_REASONS:
+        return True
+    return any(
+        isinstance(record, Mapping) and record.get("state") != DimState.DONE
+        for record in outcome.dimensions.values()
+    )
 
 
 def stopped_by_failures(run_exit_reason: str | None, dimensions: Mapping[str, Any]) -> bool:
@@ -51,14 +88,18 @@ def stopped_by_failures(run_exit_reason: str | None, dimensions: Mapping[str, An
     return False
 
 
-def run_exit_code(pipeline_code: int, run_exit_reason: str | None, dimensions: Mapping[str, Any]) -> int:
+def run_exit_code(pipeline_code: int, outcome: RunOutcome, *, require_complete: bool = False) -> int:
     """The process exit code for a run whose pipeline returned *pipeline_code*.
 
-    A pipeline that already failed keeps its own code; a run that finished
-    is 0 unless a dimension was stopped by failures.
+    A pipeline that already failed keeps its own code. A run stopped by
+    failures is 4 either way; with *require_complete*, any other
+    incomplete run is 5. Otherwise a finished run is 0, a time-limited one
+    included.
     """
     if pipeline_code != RunExitCode.OK:
         return pipeline_code
-    if stopped_by_failures(run_exit_reason, dimensions):
+    if stopped_by_failures(outcome.exit_reason, outcome.dimensions):
         return RunExitCode.STOPPED_BY_FAILURES
+    if require_complete and is_incomplete(outcome):
+        return RunExitCode.INCOMPLETE
     return RunExitCode.OK

@@ -22,6 +22,7 @@ ENV_POOL_BUDGET = "QUODEQ_POOL_BUDGET"
 _ENV_TIME_LIMIT = "QUODEQ_TIME_LIMIT"
 _POOL_BUDGET_FLAG = "--pool-budget"  # deprecated CLI flag, replaced by --time-limit
 _ENV_SUBAGENT_MODEL = "SUBAGENT_MODEL"
+ENV_REQUIRE_COMPLETE = "QUODEQ_REQUIRE_COMPLETE"
 
 
 def resolve_time_limit(args: argparse.Namespace, env: dict[str, str] | None = None) -> int | None:
@@ -48,6 +49,17 @@ def resolve_time_limit(args: argparse.Namespace, env: dict[str, str] | None = No
         )
         return cli_env_int(ENV_POOL_BUDGET, None, env=env)
     return None
+
+
+def resolve_require_complete(args: argparse.Namespace, env: dict[str, str] | None = None) -> bool:
+    """True when ``--require-complete`` or ``QUODEQ_REQUIRE_COMPLETE=1`` asks for a strict exit code.
+
+    The env var is how a dashboard-launched run receives it, as with
+    ``QUODEQ_TIME_LIMIT``.
+    """
+    if getattr(args, "require_complete", False):
+        return True
+    return cli_environ(env).get(ENV_REQUIRE_COMPLETE) == ENV_TRUTHY
 
 
 def cli_env_int(var: str, default: int | None, env: dict[str, str] | None = None) -> int | None:
