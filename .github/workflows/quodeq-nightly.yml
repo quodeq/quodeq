@@ -100,6 +100,14 @@ jobs:
       - name: Run evaluation
         if: steps.changes.outputs.skip != 'true'
         id: eval
+        env:
+          # Model-server queue: the nightly is automated, so manual runs and
+          # experiments go first and it steps aside for them. After 1h in line
+          # it gives up (exit 1) and the next night evaluates this commit
+          # again: waiting longer would leave the 11h time limit no room
+          # inside the 12h job timeout.
+          QUODEQ_QUEUE_CLASS: automated
+          QUODEQ_QUEUE_TIMEOUT: "3600"
         run: |
           START=$(date +%s)
           # Precedence: workflow_dispatch input > NIGHTLY_DIMENSIONS from quodeq.env > all

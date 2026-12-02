@@ -166,3 +166,18 @@ def test_a_stepped_aside_run_stops_waiting_on_cancel_or_deadline(monkeypatch):
     monkeypatch.setattr(q.cancellation, "is_cancelled", lambda: True)
     assert stop()
     assert q._stop_waiting(None)()  # no config: only the cancel counts
+
+
+def test_warm_model_runs_only_for_ollama_with_the_env_flag(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(q, "load_ollama_model", lambda base, model: calls.append((base, model)) or 2.5)
+    monkeypatch.setenv("AI_MODEL", "gemma4:26b-mlx")
+    monkeypatch.delenv("QUODEQ_WARM_MODEL", raising=False)
+    with q.model_server_turn(_args(), tmp_path, "ollama", queue_dir=tmp_path / "q") as stats:
+        assert stats.model_load_s is None
+    monkeypatch.setenv("QUODEQ_WARM_MODEL", "1")
+    with q.model_server_turn(_args(), tmp_path, "ollama", queue_dir=tmp_path / "q") as stats:
+        assert stats.model_load_s == 2.5
+    assert calls == [("http://localhost:11434/v1", "gemma4:26b-mlx")]
+    record = json.loads((tmp_path / "settings.json").read_text(encoding="utf-8"))
+    assert record["queue"]["model_load_s"] == 2.5

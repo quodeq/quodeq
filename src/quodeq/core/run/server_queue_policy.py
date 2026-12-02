@@ -71,6 +71,8 @@ class QueueStats:
 
     ``waited_s`` is the wait before the run started; each yield adds one
     ``[left_at, back_at]`` pair (ISO times) and its seconds to ``yielded_s``.
+    ``model_load_s`` is the model load a CI run asked for once it held the
+    server (``QUODEQ_WARM_MODEL``), None when there was none.
     """
 
     server: str
@@ -81,6 +83,7 @@ class QueueStats:
     yielded_s: float = 0.0
     yield_intervals: list[tuple[str, str]] = field(default_factory=list)
     waited_behind: int = 0
+    model_load_s: float | None = None
 
     def add_yield(self, left_at: str, back_at: str, seconds: float) -> None:
         """Count one step aside, from *left_at* to *back_at*."""
@@ -104,4 +107,5 @@ def queue_settings(stats: QueueStats) -> dict[str, Any]:
         "yielded_s": round(stats.yielded_s, 3),
         "yield_intervals": [list(pair) for pair in stats.yield_intervals],
         "waited_behind": stats.waited_behind,
+        "model_load_s": None if stats.model_load_s is None else round(stats.model_load_s, 3),
     }
