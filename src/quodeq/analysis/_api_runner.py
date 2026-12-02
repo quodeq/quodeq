@@ -12,11 +12,13 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from quodeq.analysis._api_call import ApiRunnerConfig, call_api
+from quodeq.analysis.api_call_evidence import failed_call
 from quodeq.analysis._api_response import CallOutcome
 from quodeq.analysis._api_enrichment import (
     derive_run_paths,
@@ -213,10 +215,11 @@ def _call_model(
     rather than raised -- the caller still needs to write 'error' markers
     first (the breaker and reachability guard rely on them) before re-raising it.
     """
+    start = time.monotonic()
     try:
         return call_api(request.prompt, config), None
     except FatalProviderError as exc:
-        return CallOutcome([], was_lossy=True), exc
+        return failed_call(exc, start), exc
 
 
 def _enrich(

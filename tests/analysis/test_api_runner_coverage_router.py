@@ -194,3 +194,41 @@ class TestApiRunnerCacheRootEnv:
         # default_cache_root() should now return tmp_path / "results"
         from quodeq.analysis.cache.local import default_cache_root
         assert default_cache_root() == tmp_path / "results"
+
+
+# ---------------------------------------------------------------------------
+# The call log: a fatal call keeps its time
+# ---------------------------------------------------------------------------
+
+def _logged_request(tmp_path, monkeypatch):
+    from quodeq.analysis.run_types import RunConfig  # noqa: PLC0415
+
+    monkeypatch.setenv("QUODEQ_CACHE_ROOT", str(tmp_path / "cache"))  # never the real cache
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    request = ApiAnalysisRequest(
+        prompt="p", jsonl_file=run_dir / "evidence" / "security_evidence.jsonl",
+        source_file_paths=["src/main.py"], run_config=RunConfig(src=tmp_path, language="python", run_dir=run_dir),
+        dim_id="security", dimension="security",
+    )
+    return request, run_dir
+
+
+def test_fatal_call_line_keeps_duration_and_error_class(tmp_path, monkeypatch, api_config):
+    import httpx  # noqa: PLC0415
+    import openai  # noqa: PLC0415
+
+    from quodeq.analysis.errors import FatalProviderError  # noqa: PLC0415
+    from quodeq.data.fs.file_records_store import read_calls  # noqa: PLC0415
+
+    request, run_dir = _logged_request(tmp_path, monkeypatch)
+    response = httpx.Response(401, request=httpx.Request("POST", "http://localhost:8000/v1"), json={})
+    client = MagicMock()
+    client.chat.completions.create.side_effect = openai.AuthenticationError("bad key", response=response, body=None)
+    with patch("openai.OpenAI") as mock_oa, pytest.raises(FatalProviderError):
+        mock_oa.return_value.__enter__.return_value = client
+        run_api_analysis(request=request, config=api_config)
+    (line,) = read_calls(run_dir, "security")
+    assert line["status"] == "error" and line["fatal"] == "auth"
+    assert isinstance(line["duration_s"], float)
+    assert line["error"]["class"] == "AuthenticationError" and line["error"]["status_code"] == 401
