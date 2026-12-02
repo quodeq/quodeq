@@ -27,7 +27,7 @@ from quodeq.analysis._api_source_gathering import (
     gather_api_source_files,
 )
 from quodeq.analysis._api_thinking import (
-    apply_learned_thinking, remember_needs_thinking, with_thinking_allowed,
+    apply_learned_thinking, reasoning_level, remember_needs_thinking, with_thinking_allowed,
 )
 from quodeq.analysis._api_standards_text import (
     api_prompt_char_budget,
@@ -172,6 +172,7 @@ def build_batch_api_config(
         context_size=context_size, n_subagents=max(1, max_subagents),
         max_tokens_override=max_output_tokens_override(env),
         read_timeout_s=api_read_timeout_override(env),
+        reasoning_effort=reasoning_level(cfg.ai_effort),
         repair_enabled=not finding_repair_disabled(env),
         run_config=cfg.run_config,
         drop_counter=cfg.drop_counter,
@@ -204,10 +205,14 @@ def dispatch_api_batches(
     halves, down to single files; see ``_requeue_in_halves``. A single file
     that is still truncated is sent once more with thinking allowed, and when
     that answer is complete the model keeps thinking on; see ``_api_thinking``.
+    An effort the user picked is never raised, so that last step only runs
+    on Default.
     """
-    api_config = apply_learned_thinking(api_config)
-    record_call_settings(cfg, api_config, env)
-    thinking_config = with_thinking_allowed(api_config)
+    adaptive = not cfg.ai_effort
+    if adaptive:
+        api_config = apply_learned_thinking(api_config)
+    record_call_settings(cfg, api_config, env, adaptive_thinking=adaptive)
+    thinking_config = with_thinking_allowed(api_config) if adaptive else None
     queue = deque(batch_files_by_size(ctx.source_files, api_prompt_char_budget(env)))
     while queue:
         # A cancelled run (signal, breaker, fatal provider error) must not

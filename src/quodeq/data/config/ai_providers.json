@@ -3,7 +3,8 @@
     "type": "api",
     "order": 0,
     "model": "gemma4:26b",
-    "api_base": "http://localhost:11434/v1"
+    "api_base": "http://localhost:11434/v1",
+    "effort_levels": ["none", "minimal", "low", "medium", "high"]
   },
   "omlx": {
     "type": "api",
@@ -11,13 +12,15 @@
     "model": "",
     "api_base": "http://localhost:8000/v1",
     "requires_platform": "darwin-arm64",
-    "credential_env": {"key": "OMLX_API_KEY", "base": "OMLX_BASE_URL"}
+    "credential_env": {"key": "OMLX_API_KEY", "base": "OMLX_BASE_URL"},
+    "effort_levels": ["none", "minimal", "low", "medium", "high"]
   },
   "llamacpp": {
     "type": "api",
     "order": 5,
     "model": "",
-    "api_base": "http://localhost:8080/v1"
+    "api_base": "http://localhost:8080/v1",
+    "effort_levels": ["none", "minimal", "low", "medium", "high"]
   },
   "claude": {
     "type": "cli",

@@ -76,6 +76,26 @@ class TestApiCallSettingsReachTheClient:
         monkeypatch.setenv("QUODEQ_CONTEXT_SIZE", "16384")
         assert _run_api(tmp_path)[0].calls[0]["extra_body"]["num_ctx"] == 16384
 
+    def test_thinking_is_off_on_default_effort(self, tmp_path, monkeypatch):
+        monkeypatch.delenv("AI_EFFORT", raising=False)
+        body = _run_api(tmp_path)[0].calls[0]["extra_body"]
+        assert body["reasoning_effort"] == "none"
+        assert body["chat_template_kwargs"] == {"enable_thinking": False}
+
+    @pytest.mark.parametrize("effort", ["minimal", "low", "medium", "high"])
+    def test_ai_effort_sets_the_thinking_level_from_the_first_call(self, tmp_path, monkeypatch, effort):
+        """The effort picked for a local model reaches it the way a CLI's does."""
+        monkeypatch.setenv("AI_EFFORT", effort)
+        body = _run_api(tmp_path)[0].calls[0]["extra_body"]
+        assert body["reasoning_effort"] == effort
+        assert body["chat_template_kwargs"] == {"enable_thinking": True}
+
+    def test_an_effort_no_model_server_takes_fails_the_dimension(self, tmp_path, monkeypatch):
+        """Never sent as another level: the run start refuses it, and this is the backstop."""
+        monkeypatch.setenv("AI_EFFORT", "ultra")
+        with pytest.raises(ValueError, match="not a thinking level"):
+            _run_api(tmp_path)
+
     def test_disable_finding_repair(self, tmp_path, monkeypatch):
         snippetless = json.dumps({"findings": [{
             "req": "B-2", "t": "violation", "file": "main.py", "line": 1,

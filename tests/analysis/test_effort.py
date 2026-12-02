@@ -6,7 +6,9 @@ from unittest.mock import patch
 
 import pytest
 
-from quodeq.analysis.effort import effort_error, run_effort_error
+from quodeq.analysis.effort import THINKING_LEVELS, effort_error, reasoning_level, run_effort_error
+from quodeq.analysis.provider_cache import get_provider_configs
+from quodeq.core.types.provider import ProviderType
 
 _CONFIGS = {"ollama": {"type": "api", "effort_levels": ["none", "low"]}, "gemini": {"type": "cli"}}
 
@@ -30,6 +32,25 @@ def test_the_run_error_names_the_variable_value_and_provider():
     with patch("quodeq.analysis.effort.get_provider_configs", return_value=_CONFIGS):
         message = run_effort_error({"AI_CMD": "ollama", "AI_EFFORT": "max"})
     assert message.startswith("AI_EFFORT='max' for ollama: Unsupported effort.")
+
+
+def test_model_servers_take_every_thinking_level_minimal_included():
+    for provider_id in ("ollama", "omlx", "llamacpp"):
+        assert get_provider_configs()[provider_id]["effort_levels"] == ["none", "minimal", "low", "medium", "high"]
+    assert reasoning_level("minimal") == "minimal"
+
+
+def test_every_model_server_level_is_a_thinking_level():
+    """A level a local provider lists must reach its calls as itself."""
+    for provider_id, cfg in get_provider_configs().items():
+        if cfg.get("type") == ProviderType.API:
+            assert set(cfg.get("effort_levels", ())) <= THINKING_LEVELS, provider_id
+
+
+def test_reasoning_level_is_off_on_default_and_refuses_unknown_levels():
+    assert (reasoning_level(None), reasoning_level("medium")) == ("none", "medium")
+    with pytest.raises(ValueError, match="not a thinking level"):
+        reasoning_level("bogus")
 
 
 def test_evaluate_exits_2_before_any_check_when_the_effort_is_refused(monkeypatch, capsys):

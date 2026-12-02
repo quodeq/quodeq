@@ -1,0 +1,67 @@
+"""The effort a run asks for is the one its model calls send, and settings.json says so."""
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+
+from quodeq.analysis.run_types import RunConfig
+from quodeq.analysis.runner import AnalysisOptions
+from quodeq.analysis.subprocess import AnalysisConfig, run_analysis
+from quodeq.cli_run_settings import record_run_settings
+from quodeq.data.fs.run_settings_store import read_run_settings
+
+pytest.importorskip("openai", reason="requires the openai SDK")
+
+_OLLAMA = {"ollama": {"type": "api", "model": "m", "api_base": "http://localhost:11434/v1"}}
+
+
+class _FakeClient:
+    def __init__(self, **_kwargs):
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def _create(self, **_kwargs):
+        msg = SimpleNamespace(content='{"findings": []}')
+        return SimpleNamespace(choices=[SimpleNamespace(finish_reason="stop", message=msg)])
+
+
+def _record_for(tmp_path: Path, monkeypatch, effort: str | None) -> dict:
+    """Run one API dimension the way ``quodeq evaluate`` does and read its settings.json."""
+    monkeypatch.setattr("sys.argv", ["quodeq", "evaluate"])
+    repo, run_dir = tmp_path / "repo", tmp_path / "run"
+    repo.mkdir()
+    run_dir.mkdir()
+    (repo / "main.py").write_text("x = 1\n")
+    run_config = RunConfig(src=str(repo), language="python", run_dir=run_dir,
+                           options=AnalysisOptions(ai_model="m", ai_effort=effort))
+    args = argparse.Namespace(pool_budget=None, require_complete=False)
+    record_run_settings(args, run_config, run_dir, provider="ollama", model="m")
+    cfg = AnalysisConfig(ai_cmd="ollama", ai_model="m", ai_effort=effort, dimension="security",
+                         jsonl_file=tmp_path / "e.jsonl", run_config=run_config)
+    with patch("quodeq.analysis.subprocess.get_provider_configs", return_value=_OLLAMA), \
+         patch("quodeq.analysis._api_batch.assemble_api_prompt", return_value="prompt"), \
+         patch("openai.OpenAI", side_effect=_FakeClient):
+        run_analysis(repo, "unused", tmp_path / "s.stream", cfg)
+    return read_run_settings(run_dir)
+
+
+@pytest.mark.parametrize("effort, thinking", [("none", False), ("minimal", True), ("low", True), ("high", True)])
+def test_the_asked_effort_is_the_one_sent(tmp_path, monkeypatch, effort, thinking):
+    record = _record_for(tmp_path, monkeypatch, effort)
+    assert record["run"]["effort"] == record["api"]["reasoning_effort"] == effort
+    assert (record["api"]["enable_thinking"], record["api"]["truncated_retry"]) == (thinking, "halves")
+
+
+def test_default_effort_sends_thinking_off_and_may_raise_it(tmp_path, monkeypatch):
+    record = _record_for(tmp_path, monkeypatch, None)
+    assert (record["run"]["effort"], record["api"]["reasoning_effort"]) == (None, "none")
+    assert record["api"]["truncated_retry"] == "halves_then_thinking"

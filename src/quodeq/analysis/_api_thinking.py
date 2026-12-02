@@ -6,6 +6,11 @@ keeps reasoning anyway spends its whole output budget before writing a
 finding, so its answer comes back truncated however small the batch is. Such
 a model is asked again at the lowest level that lets it think, and when that
 answer is complete the model is remembered for the rest of the process.
+
+That retry only runs when the run left the effort on Default. An effort the
+user picked (AI_EFFORT) is sent with every call, ``none`` included, and never
+raised: an experiment must run at the level it asked for, and a cut answer
+then only takes the halving retry.
 """
 from __future__ import annotations
 
@@ -19,6 +24,9 @@ if TYPE_CHECKING:
 # ``reasoning_effort`` values sent with a call.
 REASONING_OFF = "none"
 REASONING_LOW = "low"
+# Every level a model server's ``effort_levels`` may list (ai_providers.json),
+# sent as is.
+REASONING_LEVELS = frozenset({REASONING_OFF, "minimal", REASONING_LOW, "medium", "high"})
 
 # (api_base, model) pairs that only answer with thinking allowed. Kept for the
 # process, not the dispatch call: a dimension's files arrive a few per call,
@@ -46,3 +54,20 @@ def apply_learned_thinking(config: ApiRunnerConfig) -> ApiRunnerConfig:
     with _needs_thinking_lock:
         known = (config.api_base, config.model) in _needs_thinking
     return (with_thinking_allowed(config) or config) if known else config
+
+
+def reasoning_level(effort: str | None) -> str:
+    """The thinking level sent for *effort* (the run's AI_EFFORT); off when unset.
+
+    Raises ValueError for a level a model server does not take. The run
+    start already refuses it (``analysis.effort.run_effort_error``); a silent
+    fallback here would send a level nobody asked for.
+    """
+    if not effort:
+        return REASONING_OFF
+    if effort not in REASONING_LEVELS:
+        raise ValueError(
+            f"Effort {effort!r} is not a thinking level. Model servers take: "
+            f"{', '.join(sorted(REASONING_LEVELS))}."
+        )
+    return effort
