@@ -15,7 +15,7 @@ from typing import Any
 import httpx
 import openai
 
-from quodeq.analysis._api_response import CallOutcome
+from quodeq.analysis._api_response import CallOutcome, repair_snippetless
 
 _TOKEN_KEYS = ("prompt_tokens", "completion_tokens", "total_tokens")
 _MAX_CAUSES = 5  # SDK error -> transport error -> socket error is three deep
@@ -71,3 +71,23 @@ def failed_call(exc: BaseException, start: float) -> CallOutcome:
         usage=error_usage(exc), error=call_error(exc),
     )
 
+
+class RepairReask:
+    """The snippet repair re-ask (``repair_snippetless``) that keeps what it cost.
+
+    After a call, ``record`` holds its ``duration_s`` and the raw ``usage`` of
+    its response (None when it failed), so the call line can count the repair
+    in its tokens as its duration already does.
+    """
+
+    def __init__(self, client: openai.OpenAI, create_kwargs: dict, model: str) -> None:
+        self._client, self._create_kwargs, self._model = client, create_kwargs, model
+        self.record: dict[str, Any] | None = None
+
+    def __call__(self, repairable: list[dict]) -> list[dict]:
+        """The findings the re-ask recovered; its time and usage go to ``record``."""
+        start = time.monotonic()
+        usage: list[object] = []
+        found = repair_snippetless(self._client, self._create_kwargs, self._model, repairable, usage_sink=usage)
+        self.record = {"duration_s": round(time.monotonic() - start, 3), "usage": usage[0] if usage else None}
+        return found

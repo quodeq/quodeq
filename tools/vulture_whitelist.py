@@ -338,3 +338,5 @@ _.run_url
 
 _.archive_notice  # services/storage_settings.py: storage.json key of the 1.14 age rule, kept as stored for a later release (cold tier); read only to be written back.
 _.batch_files  # core/run/file_outcomes.py: FileOutcome field, filled through _call_fields and written by to_dict.
+_.findings_dropped  # core/run/file_outcomes.py: FileOutcome field, filled through _call_fields and written by to_dict.
+_.drop_reasons  # core/run/file_outcomes.py: FileOutcome field, filled through _call_fields and written by to_dict.

@@ -50,5 +50,5 @@ def test_a_timed_out_call_line_has_duration_and_error(tmp_path):
                               dimension="security", source_file_paths=["a.py"], defer_truncated=False)
     record_model_call(request, SimpleNamespace(model="m", reasoning_effort="none"), outcome)
     (line,) = read_calls(tmp_path, "security")
-    assert line["status"] == "error" and line["usage"] is None
+    assert line["status"] == "error" and line["usage"] is None and line["drops"] is None
     assert line["duration_s"] >= 2.0 and line["error"]["read_timeout"] is True

@@ -22,6 +22,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from quodeq.core.evidence.markers import FileDoneStatus
+from quodeq.core.run.call_drops import single_file_drops
 from quodeq.core.run.coverage import Coverage
 
 OUTCOME_READ = "read"
@@ -56,6 +57,10 @@ class FileOutcome:
     duration_s: float | None = None
     batch_files: int | None = None
     tokens: dict[str, int] | None = None
+    # Findings dropped from the answers of calls that carried this file alone
+    # (``core/run/call_drops``); a shared call's drops stay on its call line.
+    findings_dropped: int | None = None
+    drop_reasons: dict[str, int] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """The wire shape, one JSON line per file."""
@@ -105,6 +110,7 @@ def _call_fields(calls: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     if not calls:
         return {}
     last = calls[-1]
+    dropped, reasons = single_file_drops(calls)
     durations = [c["duration_s"] for c in calls if isinstance(c.get("duration_s"), (int, float))]
     return {
         "attempts": len(calls),
@@ -115,6 +121,8 @@ def _call_fields(calls: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         "duration_s": round(sum(durations), 3) if durations else None,
         "batch_files": len(last.get("files") or ()),
         "tokens": _sum_tokens(calls),
+        "findings_dropped": dropped,
+        "drop_reasons": reasons,
     }
 
 

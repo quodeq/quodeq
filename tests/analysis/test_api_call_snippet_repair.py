@@ -229,6 +229,16 @@ class TestCallApiRepairRoundTrip:
         _, _, client = self._run([self._response(_payload(_GOOD))])
         assert client.chat.completions.create.call_count == 1
 
+    def test_the_repair_call_keeps_its_time_and_tokens(self):
+        first, repair = self._response(_payload(_GOOD, _SNIPPETLESS)), self._response(_payload(_REPAIRED))
+        first.usage, repair.usage = {"completion_tokens": 300}, {"completion_tokens": 40}
+        with patch("openai.OpenAI") as mock_oa:
+            mock_oa.return_value.__enter__.return_value = self._client([first, repair])
+            outcome = call_api("the source", _config())
+        assert outcome.usage == {"completion_tokens": 300}
+        assert outcome.repair["usage"] == {"completion_tokens": 40}
+        assert 0 <= outcome.repair["duration_s"] <= outcome.duration_s
+
     def test_repair_batch_is_capped(self):
         many = [
             {**_SNIPPETLESS, "req": f"B-{i}", "line": i + 1}
@@ -254,3 +264,14 @@ class TestKillSwitchParsing:
 
     def test_unset_keeps_it_on(self):
         assert not finding_repair_disabled({})
+
+
+def test_drop_counts_add_up_when_the_repair_returns_more_than_was_dropped():
+    # One asked node can come back as several grounded findings (distinct lines).
+    again = {**_REPAIRED, "line": 3, "snippet": "y = 3"}
+    outcome = finish_call("test-model", "stop", _payload(_GOOD, _SNIPPETLESS), 0.0,
+                          reask=MagicMock(return_value=[dict(_REPAIRED), again]))
+    drops = outcome.drops
+    assert (drops["parsed"], drops["repaired"], drops["valid"], drops["dropped"]) == (2, 2, 3, 1)
+    assert drops["parsed"] + drops["repaired"] == drops["valid"] + drops["dropped"]
+    assert drops["reasons"] == {"snippet:missing": 1}
