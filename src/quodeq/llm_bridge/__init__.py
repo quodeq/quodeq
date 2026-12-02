@@ -19,6 +19,7 @@ from quodeq.llm_bridge._ollama import (
     estimate_max_agents,
     run_concurrency_test,
 )
+from quodeq.llm_bridge._ollama_load import load_ollama_model
 from quodeq.llm_bridge._llamacpp import (
     get_llamacpp_status,
     list_llamacpp_models,
@@ -51,6 +52,7 @@ __all__ = [
     "get_ollama_thinking_values",
     "estimate_max_agents",
     "run_concurrency_test",
+    "load_ollama_model",
     "get_llamacpp_status",
     "list_llamacpp_models",
     "run_llamacpp_concurrency_test",

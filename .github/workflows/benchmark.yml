@@ -47,6 +47,9 @@ jobs:
       - name: Run benchmark
         env:
           PYTHONPATH: benchmarks
+          # Model-server queue: each quodeq evaluate the benchmark starts is
+          # automated, so manual runs and experiments go first.
+          QUODEQ_QUEUE_CLASS: automated
         run: |
           REPS="${{ github.event.inputs.reps }}"
           REPS="${REPS:-2}"

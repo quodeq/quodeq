@@ -34,22 +34,26 @@ from quodeq.analysis.runner import EvaluationError
 from quodeq.analysis.server_turn import ServerTurnGate, install_server_gate
 from quodeq.core.run.exit_code import RunExitCode
 from quodeq.core.run.server_queue import QueueClass, QueueRequest
+from quodeq.core.types.provider import Provider
 from quodeq.core.run.server_queue_policy import (
     QUEUE_SETTINGS_KEY, QueueOutcome, QueueStats, is_queued_server, parse_queue_class, queue_settings,
     server_key,
 )
 from quodeq.data.fs.run_settings_store import record_run_section
 from quodeq.data.fs.server_queue_store import ServerQueueFile, default_queue_dir
+from quodeq.llm_bridge import load_ollama_model
 from quodeq.services.model_server_queue import ServerLease, ServerQueueTimeout
 from quodeq.shared.constants import ENV_TRUTHY
 from quodeq.shared import cancellation
 from quodeq.shared.log_sink import LoggerSink
+from quodeq.shared.utils import get_ai_model
 
 _logger = logging.getLogger(__name__)
 
 ENV_QUEUE_CLASS = "QUODEQ_QUEUE_CLASS"
 ENV_EXCLUSIVE = "QUODEQ_EXCLUSIVE"
 ENV_QUEUE_TIMEOUT = "QUODEQ_QUEUE_TIMEOUT"
+ENV_WARM_MODEL = "QUODEQ_WARM_MODEL"
 _EXCLUSIVE_ON = frozenset({ENV_TRUTHY, "true", "yes", "on"})
 _EXCLUSIVE_OFF = frozenset({"", "0", "false", "no", "off"})
 DEFAULT_QUEUE_TIMEOUT_S = 6 * 60 * 60
@@ -124,6 +128,20 @@ def queued_server_key(provider: str | None) -> str | None:
     return server_key(api_base)
 
 
+def _warm_model(provider: str | None, stats: QueueStats) -> None:
+    """With ``QUODEQ_WARM_MODEL=1``, load the run's Ollama model now that the run holds the server.
+
+    For CI: a cold load can outlast one call's read timeout. Done here, the
+    load never lands under another run; its seconds go in the record.
+    """
+    if provider != Provider.OLLAMA or cli_environ().get(ENV_WARM_MODEL) != ENV_TRUTHY:
+        return
+    cfg = get_provider_configs().get(provider, {})
+    model = get_ai_model() or cfg.get("model")
+    if model and cfg.get("api_base"):
+        stats.model_load_s = load_ollama_model(cfg["api_base"], model)
+
+
 def _stop_waiting(config: object) -> Callable[[], bool]:
     """When a stepped-aside run stops waiting: a cancel, or the run's current deadline passed."""
 
@@ -179,6 +197,7 @@ def model_server_turn(
     if steps_aside:
         install_server_gate(ServerTurnGate(lease, log, stop=_stop_waiting(config)))
     try:
+        _warm_model(provider, stats)
         yield stats
     finally:
         if steps_aside:

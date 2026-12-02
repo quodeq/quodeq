@@ -34,10 +34,24 @@ The end of the run prints how many files each dimension read, for example `[15 o
 | Key | Value |
 | --- | --- |
 | 0 | The run finished. A run cut by `--time-limit` exits 0 too: it keeps the findings of the files it read, and the next run carries on with the rest. |
-| 1 | The run could not start or failed. |
-| 2 | The command line was not valid. |
+| 1 | The run could not start or failed, including a run that gave up waiting for the model server (`--queue-timeout`). |
+| 2 | The command line was not valid, or `QUODEQ_QUEUE_CLASS`, `QUODEQ_EXCLUSIVE` or `QUODEQ_QUEUE_TIMEOUT` holds a value that is not one. |
 | 4 | A dimension stopped after files failed in a row (the model kept failing). The report is written, but covers only the files read before that. |
 | 5 | Only with `--require-complete`: the run left files unread for another reason, such as the time limit. The report is written; the last line says how many files were read and why the rest were not. |
+
+### One run at a time on a local model server
+
+Two quodeq evaluations never use the same local model server (Ollama, oMLX, llama.cpp, or a custom endpoint on this machine) at once. A run that finds the server taken waits its turn, says in its log who it is waiting for, and starts when the server is free. Cloud APIs and the CLI providers are not queued.
+
+- Manual runs go first. Runs from the dashboard and the command line are manual unless told otherwise.
+- `--queue-class automated` (or `QUODEQ_QUEUE_CLASS=automated`) marks a run started by a machine, such as a nightly or a pull request review. It waits behind every manual run, and when a manual run arrives while it is running, it finishes the model calls it has in flight, steps aside, and carries on where it was once the manual run ends. Time spent aside still counts toward its `--time-limit`. A stepped-aside run never calls the server without its turn: stopped or out of time while it waits, it ends promptly; if it cannot read the queue to get its turn back, it stops and keeps what it already read.
+- `--exclusive` (or `QUODEQ_EXCLUSIVE=1`, also `true`, `yes` or `on`) is for experiments: the run starts only once every run already in line is done, it never steps aside, and every run that arrives after it waits until it ends.
+- `--queue-timeout <seconds>` (or `QUODEQ_QUEUE_TIMEOUT`) is how long a run waits before it gives up with exit code 1. Default six hours; 0 waits without limit.
+- `QUODEQ_WARM_MODEL=1` loads the Ollama model as soon as the run holds the server, before its first call. For CI, where a cold load of a large model can outlast a call's timeout. The load time is recorded as `model_load_s`.
+
+What the queue did is in the run's `settings.json` under `queue`: the class, whether it was exclusive, how the turn ended (`outcome`: `held`, `timed_out`, or `unavailable` when the queue could not be read), `waited_s` before it started, how many times it stepped aside and for how long (`yields`, `yielded_s`, `yield_intervals`), and how many runs waited behind it (`waited_behind`). The model's own time is the run's duration less `waited_s` and `yielded_s`.
+
+Programs that are not quodeq, such as an open `ollama run` or another app, are outside the queue and can still use the server while a run holds it. So are the assistant chat and the model checks in Settings.
 
 ### Without the dashboard
 
