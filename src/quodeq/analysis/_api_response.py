@@ -40,6 +40,10 @@ class CallOutcome(NamedTuple):
     duration_s: float | None = None
     usage: object = None  # the response's raw ``usage`` (see ``token_counts``), or an error body's counts
     error: Mapping[str, object] | None = None  # a failed call's ``api_call_evidence.call_error``
+    # What parsing the answer found: ``parsed`` finding-shaped nodes, ``valid``
+    # ones, ``repaired`` by the snippet re-ask, ``dropped`` and the drop
+    # ``reasons``. The runner adds what routing dropped (``call_drops``).
+    drops: Mapping[str, object] | None = None
 
 
 # Instruction for the repair re-ask: the model already holds the source (the
@@ -207,6 +211,29 @@ def _record_drop_stats_for(
         _record_drop_stats(dropped=dropped, kept=kept, reasons=reasons)
 
 
+def _parse_answer(
+    text: str, reask: Callable[[list[dict]], list[dict]] | None, model: str,
+) -> tuple[list[dict], int, dict[str, int], dict[str, object]]:
+    """Parse *text* and repair what a re-ask can: findings, dropped count, reasons, accounting.
+
+    The accounting is the call's ``CallOutcome.drops``: ``parsed`` finding-shaped
+    values, ``valid`` after the repair, ``repaired`` by it, ``dropped`` and ``reasons``.
+    """
+    drop_reasons: dict[str, int] = {}
+    dropped_nodes: list[dict] = []
+    findings, dropped = parse_findings(
+        text, drop_reasons=drop_reasons, dropped_sink=dropped_nodes,
+    )
+    parsed, first_valid = dropped + len(findings), len(findings)
+    if dropped and reask is not None:
+        dropped = _apply_repair(
+            findings, dropped, dropped_nodes, drop_reasons, reask, model,
+        )
+    drops = {"parsed": parsed, "valid": len(findings), "repaired": len(findings) - first_valid,
+             "dropped": dropped, "reasons": dict(drop_reasons)}
+    return findings, dropped, drop_reasons, drops
+
+
 def finish_call(
     model: str,
     finish_reason: str | None,
@@ -229,15 +256,7 @@ def finish_call(
     kill switch (QUODEQ_DISABLE_FINDING_REPAIR) is applied by the caller,
     which passes ``reask=None`` when repair is off.
     """
-    drop_reasons: dict[str, int] = {}
-    dropped_nodes: list[dict] = []
-    findings, dropped = parse_findings(
-        text, drop_reasons=drop_reasons, dropped_sink=dropped_nodes,
-    )
-    if dropped and reask is not None:
-        dropped = _apply_repair(
-            findings, dropped, dropped_nodes, drop_reasons, reask, model,
-        )
+    findings, dropped, drop_reasons, drops = _parse_answer(text, reask, model)
     elapsed = time.monotonic() - start
     # Feed the per-run aggregate so the dimension loops can report ONE
     # drop-ratio signal at end of run instead of N scattered per-call lines.
@@ -266,5 +285,5 @@ def finish_call(
         "Model %s returned %d valid findings in %.0fs (raw bytes: %d)",
         model, len(findings), elapsed, len(text),
     )
-    return CallOutcome(findings, truncated, truncated, finish_reason, round(elapsed, 3))
+    return CallOutcome(findings, truncated, truncated, finish_reason, round(elapsed, 3), drops=drops)
 

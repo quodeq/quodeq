@@ -261,9 +261,23 @@ def run_api_analysis(
     contract.
     """
     outcome, fatal_exc = _call_model(request, config)
-    record_model_call(request, config, outcome, fatal_exc)
     if outcome.truncated and request.defer_truncated:
+        record_model_call(request, config, outcome, fatal_exc, written=None)
         return True
+    written = None
+    try:
+        written = _write_findings(request, outcome, fatal_exc, seams)
+    finally:  # logged after routing, so the line counts what routing dropped too
+        record_model_call(request, config, outcome, fatal_exc, written=written)
+    if fatal_exc is not None:
+        raise fatal_exc
+    return outcome.truncated
+
+
+def _write_findings(
+    request: ApiAnalysisRequest, outcome: CallOutcome, fatal_exc: FatalProviderError | None, seams: ApiRunnerSeams,
+) -> int | None:
+    """Route the call's findings into the evidence, mark its files done; how many were written."""
     was_lossy = outcome.was_lossy
     findings, ctx = _enrich(request, outcome.findings)
     _log.debug(
@@ -280,8 +294,6 @@ def run_api_analysis(
         router = seams.router_factory(
             fh, context=ctx, event_log=event_log, on_file_done=cache_writer,
         )
-        router.receive_many(findings)
+        routed = router.receive_many(findings)
         _mark_source_files_done(router, request.source_file_paths, was_lossy, fatal_exc)
-    if fatal_exc is not None:
-        raise fatal_exc
-    return outcome.truncated
+    return len(routed) if isinstance(routed, list) else None

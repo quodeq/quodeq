@@ -8,13 +8,15 @@ into one record per file when the dimension ends.
 
 A failed call keeps its time, any tokens the error reported and
 ``error``: the exception class, whether it was a timeout and a read
-timeout, and the HTTP status.
+timeout, and the HTTP status. ``drops`` counts what became of the
+answer's findings (``core/run/call_drops``).
 """
 from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
+from quodeq.core.run.call_drops import call_drops
 from quodeq.core.run.file_outcomes import token_counts
 from quodeq.data.fs.file_records_store import append_call
 
@@ -31,9 +33,13 @@ CALL_DEFERRED = "deferred"
 
 def record_model_call(
     request: ApiAnalysisRequest, config: ApiRunnerConfig, outcome: CallOutcome,
-    fatal_exc: FatalProviderError | None = None,
+    fatal_exc: FatalProviderError | None = None, *, written: int | None = None,
 ) -> None:
-    """Append one call to the log; a call outside a run (no run dir) is not logged."""
+    """Append one call to the log; a call outside a run (no run dir) is not logged.
+
+    *written* is how many of the answer's findings routing wrote (None when
+    the answer was not written), so the line can count routing's drops.
+    """
     run_dir = getattr(request.run_config, "run_dir", None)
     dimension = request.dim_id or request.dimension
     if run_dir is None or not dimension or not request.source_file_paths:
@@ -42,8 +48,9 @@ def record_model_call(
         status = CALL_DEFERRED
     else:
         status = CALL_ERROR if outcome.was_lossy else CALL_OK
+    files = list(request.source_file_paths)
     append_call(run_dir, dimension, {
-        "files": list(request.source_file_paths),
+        "files": files,
         "status": status,
         "truncated": outcome.truncated,
         "finish_reason": outcome.finish_reason,
@@ -53,4 +60,7 @@ def record_model_call(
         "reasoning_effort": config.reasoning_effort,
         "fatal": getattr(fatal_exc, "reason", None),
         "error": dict(outcome.error) if outcome.error else None,
+        "drops": call_drops(
+            outcome.drops, written=written, files=files, findings=outcome.findings,
+        ),
     })
