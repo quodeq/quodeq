@@ -4,7 +4,7 @@
 |---|---|
 | 0 | The run finished. It may be partial: a run cut by the time limit keeps what it read, and the next run carries on. |
 | 1 | The run could not start or failed. |
-| 2 | Bad command-line arguments (argparse). |
+| 2 | Bad command-line arguments (argparse), or an AI_EFFORT the provider does not take. |
 | 4 | The run finished but a dimension stopped after files failed in a row: its report rests on part of the files. |
 | 5 | ``--require-complete`` was asked and the run left files unread: time limit, failed files, or dimensions not reached. |
 
@@ -32,6 +32,7 @@ class RunExitCode(IntEnum):
 
     OK = 0
     ERROR = 1
+    BAD_ARGUMENTS = 2
     STOPPED_BY_FAILURES = 4
     INCOMPLETE = 5
 

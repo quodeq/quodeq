@@ -74,6 +74,8 @@ from quodeq._cli_evaluate_finalize import (  # noqa: F401
     apply_diff_from, finalize_run_evaluate, write_sarif_if_requested,
 )
 from quodeq._cli_pipeline_exec import execute_pipeline, save_manifest
+from quodeq.analysis.effort import run_effort_error
+from quodeq.core.run.exit_code import RunExitCode
 
 
 class RunConfigLocals(NamedTuple):
@@ -189,6 +191,12 @@ def _check_evaluate_args(args: argparse.Namespace) -> int | None:
             "ref; --clean-scan has no meaning in that mode."
         )
         return 1
+
+    effort_error = run_effort_error(cli_environ())
+    if effort_error is not None:
+        # A bad argument, so argparse's code; never a run at another level.
+        log_error(f"Error: {effort_error}")
+        return RunExitCode.BAD_ARGUMENTS
 
     if not getattr(args, "dry_run", False):
         try:
