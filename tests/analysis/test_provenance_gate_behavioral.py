@@ -117,7 +117,7 @@ def _run(case):
     # fixture as PROD code (no "tone down" label), else a de-escalation could come
     # from the role label rather than the gate.
     assert "(role:" not in prompt, f"{case.name}: fixture rendered with a role label (wrong repo_root)"
-    findings, lossy, _ = call_api(prompt, ApiRunnerConfig(model=_GATE_MODEL, api_base=_API_BASE, temperature=0.1))
+    findings, lossy, *_ = call_api(prompt, ApiRunnerConfig(model=_GATE_MODEL, api_base=_API_BASE, temperature=0.1))
     # Loose req-only matching is for the single-issue external fixtures; internal
     # fixtures hold other same-req sites, so they match on construct/line only.
     allow_req_only = case.expected["provenance"] in ("external", "operator")

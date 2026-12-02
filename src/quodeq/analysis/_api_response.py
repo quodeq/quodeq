@@ -34,6 +34,11 @@ class CallOutcome(NamedTuple):
     findings: list[dict]
     was_lossy: bool
     truncated: bool = False
+    # What the call itself reported, for the per-file record: None when the
+    # model was never reached or the provider did not say.
+    finish_reason: str | None = None
+    duration_s: float | None = None
+    usage: object = None  # the response's raw ``usage``; see ``token_counts``
 
 
 # Instruction for the repair re-ask: the model already holds the source (the
@@ -260,4 +265,5 @@ def finish_call(
         "Model %s returned %d valid findings in %.0fs (raw bytes: %d)",
         model, len(findings), elapsed, len(text),
     )
-    return CallOutcome(findings, was_lossy=truncated, truncated=truncated)
+    return CallOutcome(findings, truncated, truncated, finish_reason, round(elapsed, 3))
+

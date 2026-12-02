@@ -295,4 +295,4 @@ def call_api(
             if config.repair_enabled else None
         )
         counter = _resolve_drop_counter(config)
-        return finish_call(config.model, finish_reason, text, start, reask=reask, counter=counter)
+        return finish_call(config.model, finish_reason, text, start, reask=reask, counter=counter)._replace(usage=getattr(response, "usage", None))

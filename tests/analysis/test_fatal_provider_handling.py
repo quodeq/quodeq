@@ -108,7 +108,7 @@ class TestCallApiFatal:
         )
         with patch("openai.OpenAI") as mock_oa:
             mock_oa.return_value.__enter__.return_value = client
-            findings, was_lossy, _ = call_api("prompt", self._config())
+            findings, was_lossy, *_ = call_api("prompt", self._config())
         assert findings == []
         assert was_lossy is True
 

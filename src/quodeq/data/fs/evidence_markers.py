@@ -13,12 +13,11 @@ from quodeq.core.evidence.markers import JSONL_MARKER_FILE_DONE, FileDoneStatus
 from quodeq.data.fs.stream_files import decode_jsonl_objects
 
 
-def tally_evidence_markers(jsonl_path: Path) -> tuple[int, int]:
-    """Return ``(ok_count, error_count)`` from a dim's evidence JSONL.
+def latest_file_status(jsonl_path: Path) -> dict[str, str]:
+    """Each file's *latest* ``file_done`` status (ok or error) in a dim's evidence JSONL.
 
-    Counts each file once by its *latest* ``file_done`` marker status, matching
-    the cache's ok_files semantics (a file that errored then re-succeeded counts
-    as ok). Unreadable/missing files contribute nothing.
+    A file that errored then re-succeeded reads ok, matching the cache's
+    ok_files semantics. Unreadable/missing files contribute nothing.
     """
     last_status: dict[str, str] = {}
     try:
@@ -36,7 +35,16 @@ def tally_evidence_markers(jsonl_path: Path) -> tuple[int, int]:
                 ):
                     last_status[file] = status
     except OSError:
-        return 0, 0
+        return {}
+    return last_status
+
+
+def tally_evidence_markers(jsonl_path: Path) -> tuple[int, int]:
+    """Return ``(ok_count, error_count)`` from a dim's evidence JSONL.
+
+    Counts each file once by its latest marker (``latest_file_status``).
+    """
+    last_status = latest_file_status(jsonl_path)
     ok = sum(1 for s in last_status.values() if s == FileDoneStatus.OK)
     err = sum(1 for s in last_status.values() if s == FileDoneStatus.ERROR)
     return ok, err
