@@ -153,3 +153,42 @@ class TestCallApi:
         assert stats.kept == 1
         # run_config's own (distinct) counter never saw the drop.
         assert run_config.drop_counter.consume().parsed == 0
+
+
+# ---------------------------------------------------------------------------
+# call_api on a failed call: duration, error kind and reported tokens
+# ---------------------------------------------------------------------------
+
+_FAIL_REQUEST = httpx.Request("POST", "http://localhost:11434/v1/chat/completions")
+_FAIL_CONFIG = ApiRunnerConfig(model="m", api_base="http://localhost:11434/v1")
+
+
+def _call_raising(exc):
+    client = MagicMock()
+    client.chat.completions.create.side_effect = exc
+    with patch("openai.OpenAI") as mock_oa:
+        mock_oa.return_value.__enter__.return_value = client
+        return call_api("p", _FAIL_CONFIG)
+
+
+def test_read_timeout_keeps_duration_and_says_read_timeout():
+    import openai  # noqa: PLC0415 -- after the importorskip
+
+    try:
+        raise httpx.ReadTimeout("timed out", request=_FAIL_REQUEST)
+    except httpx.ReadTimeout as transport:
+        timeout = openai.APITimeoutError(request=_FAIL_REQUEST)
+        timeout.__cause__ = transport
+    outcome = _call_raising(timeout)
+    assert outcome.was_lossy and isinstance(outcome.duration_s, float)
+    assert outcome.error == {"class": "APITimeoutError", "timeout": True, "read_timeout": True}
+
+
+def test_server_error_keeps_status_and_reported_tokens():
+    import openai  # noqa: PLC0415 -- after the importorskip
+
+    body = {"error": "overloaded", "usage": {"prompt_tokens": 900, "completion_tokens": 12}}
+    response = httpx.Response(500, request=_FAIL_REQUEST, json=body)
+    outcome = _call_raising(openai.APIStatusError("server said no", response=response, body=body))
+    assert outcome.error == {"class": "APIStatusError", "timeout": False, "read_timeout": False, "status_code": 500}
+    assert outcome.usage == {"prompt_tokens": 900, "completion_tokens": 12}

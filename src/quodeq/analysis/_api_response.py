@@ -38,7 +38,8 @@ class CallOutcome(NamedTuple):
     # model was never reached or the provider did not say.
     finish_reason: str | None = None
     duration_s: float | None = None
-    usage: object = None  # the response's raw ``usage``; see ``token_counts``
+    usage: object = None  # the response's raw ``usage`` (see ``token_counts``), or an error body's counts
+    error: Mapping[str, object] | None = None  # a failed call's ``api_call_evidence.call_error``
 
 
 # Instruction for the repair re-ask: the model already holds the source (the

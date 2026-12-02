@@ -5,9 +5,14 @@ the call carried, how it ended (ok, error, or deferred when a cut answer is
 sent again in smaller pieces), finish reason, time, tokens and the
 reasoning effort it went out with. ``core/run/file_outcomes`` folds the log
 into one record per file when the dimension ends.
+
+A failed call keeps its time, any tokens the error reported and
+``error``: the exception class, whether it was a timeout and a read
+timeout, and the HTTP status.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from quodeq.core.run.file_outcomes import token_counts
@@ -43,8 +48,9 @@ def record_model_call(
         "truncated": outcome.truncated,
         "finish_reason": outcome.finish_reason,
         "duration_s": outcome.duration_s,
-        "usage": token_counts(outcome.usage),
+        "usage": dict(outcome.usage) if isinstance(outcome.usage, Mapping) else token_counts(outcome.usage),
         "model": config.model,
         "reasoning_effort": config.reasoning_effort,
         "fatal": getattr(fatal_exc, "reason", None),
+        "error": dict(outcome.error) if outcome.error else None,
     })
