@@ -14,7 +14,7 @@ import { createScanSummary } from '../../../models/index.js';
 import { t, LOCALE } from '../../../strings/index.js';
 import { KEY } from '../../../vocab/keyboard.js';
 import { pluralKey } from '../../../utils/plural.js';
-import { effortLabel } from '../../settings/effortLabels.js';
+import { effortSummary } from '../../settings/effortLabels.js';
 
 const BUTTON_ROW_GAP = '8px';
 const REPO_URL_PLACEHOLDER = 'https://github.com/org/repo';
@@ -162,11 +162,11 @@ export function RunBar({ disabled, canStart, handleScan, selectedDims, estimates
 }
 
 // The model cell's words: provider · model · effort (the chosen level, or
-// "default effort" when none is set).
+// "default effort" when none is set; "thinking off" for a server's `none`).
 function modelCellValue(activeModel) {
   if (!activeModel) return t('evaluate.chooseModel');
   const effort = activeModel.effort
-    ? t('evaluate.modelEffortNamed', { level: effortLabel(activeModel.effort).toLowerCase() })
+    ? effortSummary(activeModel.effort, 'evaluate.modelEffortNamed')
     : t('evaluate.modelDefaultEffort');
   const parts = [activeModel.provider, activeModel.model, activeModel.model && effort].filter(Boolean);
   return parts.map((part, i) => (

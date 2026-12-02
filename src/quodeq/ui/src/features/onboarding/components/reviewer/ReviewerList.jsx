@@ -1,14 +1,14 @@
 import ReviewerFields from '../../../reviewer/components/ReviewerFields.jsx';
 import { orderReviewers } from '../../../reviewer/hooks/useReviewerChoice.js';
 import { findCatalogModel, useClientModels } from '../../../settings/hooks/useClientModels.js';
-import { effortLabel } from '../../../settings/effortLabels.js';
+import { effortSummary } from '../../../settings/effortLabels.js';
 import { providerLabel } from '../../../reviewer/providerLabels.js';
 import { t } from '../../../../strings/index.js';
 
 function summaryText({ catalog, model, effort }) {
   if (!model) return t('onboarding.reviewerNoModel');
   const effortText = effort
-    ? t('onboarding.reviewerEffortNamed', { level: effortLabel(effort).toLowerCase() })
+    ? effortSummary(effort, 'onboarding.reviewerEffortNamed')
     : t('onboarding.reviewerDefaultEffort');
   return t('onboarding.reviewerSummary', { model: findCatalogModel(catalog, model)?.label || model, effort: effortText });
 }

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ACTIVE_PROVIDER_KEY } from '../../../constants.js';
 import { readString } from '../../../adapters/storage.js';
 import { modelEffort, useClientModels } from '../../settings/hooks/useClientModels.js';
+import { useEffortLevelsFor } from '../../settings/hooks/useProviderEffortLevels.js';
 import { initialModel, readReviewerChoice, writeReviewerChoice } from '../reviewerChoice.js';
 import { serverProviderId } from '../providerLabels.js';
 
@@ -46,8 +47,8 @@ export function resolveChoice({ stored, picked, catalog }) {
 }
 
 /** An effort the model does not take would be refused at start: drop it to Default. */
-function effortFor(catalog, model, effort) {
-  return effort && !modelEffort(catalog, model).levels.includes(effort) ? '' : effort;
+function effortFor(catalog, model, effort, staticLevels) {
+  return effort && !modelEffort(catalog, model, staticLevels).levels.includes(effort) ? '' : effort;
 }
 
 /**
@@ -73,7 +74,12 @@ export function useReviewerDraft({ providers, initial = null, storage }) {
   const { data: catalog } = useClientModels(providerId);
 
   const choiceFor = (id, providerCatalog) => resolveChoice({ stored: stored[id], picked: picks[id], catalog: providerCatalog });
-  const { model, effort } = providerId ? choiceFor(providerId, catalog) : { model: null, effort: '' };
+  const { model, effort: picked } = providerId ? choiceFor(providerId, catalog) : { model: null, effort: '' };
+  const { levels, perModel, fromModel, settled } = useEffortLevelsFor(providerId, model);
+  // As the Settings effort row: a model server's levels are only known once
+  // it lists the model's own, so the pick stands until then and only a level
+  // the model itself lacks goes back to Default.
+  const effort = perModel && fromModel && picked && !levels.includes(picked) ? '' : picked;
   const pick = (patch) => {
     setTouched(true);
     setPicks((prev) => ({ ...prev, [providerId]: { model, effort, ...prev[providerId], ...patch } }));
@@ -89,7 +95,12 @@ export function useReviewerDraft({ providers, initial = null, storage }) {
       setTouched(true);
       setSelected(id);
     },
-    setModel: (next) => pick({ model: next, effort: effortFor(catalog, next, effort) }),
+    // The levels in hand belong to the current model; a model server's next
+    // model is checked once its own levels arrive (above), and nothing is
+    // checked against definitions that have not answered yet.
+    setModel: (next) => pick({
+      model: next, effort: perModel || !settled ? picked : effortFor(catalog, next, effort, levels),
+    }),
     setEffort: (next) => pick({ effort: next }),
     ready: Boolean(providerId && model),
     changed: touched,

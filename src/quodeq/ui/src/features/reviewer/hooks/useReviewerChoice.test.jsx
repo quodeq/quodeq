@@ -104,3 +104,37 @@ describe('useReviewerChoice', () => {
     expect(result.current.changed).toBe(true);
   });
 });
+
+describe('useReviewerChoice on a model server', () => {
+  const LEVELS = { gemma: ['none', 'on'], qwen: ['none', 'low'] };
+  const serverApi = () => ({
+    getClientModels: vi.fn().mockResolvedValue({ catalog: [] }),
+    getProviderConfigs: vi.fn().mockResolvedValue({ ollama: { type: 'api', effort_levels: ['none', 'low'] } }),
+    getEffortLevels: vi.fn((_provider, model) => Promise.resolve({ levels: LEVELS[model], source: 'model' })),
+  });
+
+  it('switching model keeps a stored level until the new model lists its own, then drops one it lacks', async () => {
+    const storage = fakeStorage({ 'cc-ollama-model': 'gemma', 'cc-ollama-effort': 'on' });
+    const fakeApi = serverApi();
+    const { result } = renderHook(() => useReviewerChoice({ detected: detectedOf('ollama'), storage }), {
+      wrapper: withStableQueryApi(fakeApi),
+    });
+    await waitFor(() => expect(fakeApi.getEffortLevels).toHaveBeenCalledWith('ollama', 'gemma'));
+    expect(result.current.effort).toBe('on');
+    act(() => result.current.setModel('qwen'));
+    await waitFor(() => expect(result.current.effort).toBe(''));
+    act(() => result.current.save());
+    expect(storage.data['cc-ollama-effort'] || '').toBe('');
+  });
+
+  it('a level the next model also has survives the switch', async () => {
+    const storage = fakeStorage({ 'cc-ollama-model': 'gemma', 'cc-ollama-effort': 'none' });
+    const { result } = renderHook(() => useReviewerChoice({ detected: detectedOf('ollama'), storage }), {
+      wrapper: withStableQueryApi(serverApi()),
+    });
+    act(() => result.current.setModel('qwen'));
+    await waitFor(() => expect(result.current.model).toBe('qwen'));
+    act(() => result.current.save());
+    expect(storage.data['cc-ollama-effort']).toBe('none');
+  });
+});

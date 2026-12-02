@@ -64,6 +64,16 @@ export function getProviderConfigs() {
   return request('/provider-configs');
 }
 
+/**
+ * The effort levels *model* offers on *provider*: the model's own when its
+ * server lists them (`source: 'model'`), else the provider's.
+ * @returns {Promise<{levels: string[], source: 'model'|'provider'}>}
+ */
+export function getEffortLevels(provider, model) {
+  const query = new URLSearchParams({ provider, model });
+  return request(`/effort-levels?${query}`);
+}
+
 /** @returns {Promise<{stored: boolean, secure: boolean}>} */
 export function saveProviderKey(provider, apiKey) {
   return request('/provider/key', {

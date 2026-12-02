@@ -7,6 +7,7 @@ import { warnAndRethrow, toggleLogWindow } from '../settingsHelpers.js';
 import { t } from '../../../strings/index.js';
 import { tRich } from '../../../strings/rich.jsx';
 import { SettingsRowLabel } from './settingsRowParts.jsx';
+import { PROVIDER } from '../../../vocab/provider.js';
 
 const LLAMACPP_MODEL_HINT = (
   <>
@@ -40,7 +41,7 @@ function LlamaCppModelRow({ models }) {
   );
 }
 
-export default function LlamaCppTab({ state, update }) {
+export default function LlamaCppTab({ state, update, providerConfig }) {
   const { testLlamacppConcurrency } = useApi();
   const llamacppLog = useLlamaCppLog();
   const { llamacppStatus, models, modelsError } = useLlamaCppModels({ state, update });
@@ -63,6 +64,8 @@ export default function LlamaCppTab({ state, update }) {
       consoleOpen={llamacppLog.open}
       modelsError={modelsError}
       modelRow={<LlamaCppModelRow models={models} />}
+      providerId={PROVIDER.LLAMACPP}
+      providerConfig={providerConfig}
       state={state}
       update={update}
       subagentsDescription={t('settings.llamacppSubagentsDesc')}

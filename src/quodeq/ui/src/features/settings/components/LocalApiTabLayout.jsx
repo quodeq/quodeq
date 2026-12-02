@@ -1,19 +1,46 @@
 /**
  * The frame the local-API provider tabs (Ollama, llama.cpp, MLX) share:
  * server-status pill, the models error, the provider's own model row, the
- * shared time-limit setting and the advanced panel. Only the model row and
- * the provider-specific labels differ, so those are passed in.
+ * effort row, the shared time-limit setting and the advanced panel. Only the
+ * model row and the provider-specific labels differ, so those are passed in.
  */
-import { useId } from 'react';
+import { useEffect, useId } from 'react';
 import ServerStatusRow, { SERVER_ROW_STATUS } from '../../../components/ServerStatusRow.jsx';
 import { SettingsRowLabel } from './settingsRowParts.jsx';
 import { t } from '../../../strings/index.js';
 import { TimeLimitSetting } from './ProviderSettings.jsx';
+import { EffortRow } from './CliProviderRows.jsx';
 import { LocalApiSubagentsRow } from './LocalApiSubagentsRow.jsx';
+import { useModelEffortLevels } from '../hooks/useProviderEffortLevels.js';
 
 import { PROVIDER_CLASSIFICATION } from './providerUtils.js';
 import { PROVIDER_SETTING_KEY } from '../../../constants.js';
 import Select from '../../../components/select/Select.jsx';
+
+const NO_LEVELS = Object.freeze([]);
+
+/**
+ * The effort row of a local model server, where Default starts with thinking
+ * off. Its levels are the selected model's own when the server lists them
+ * (Ollama), else the provider's; nothing when there are none. A stored level
+ * the model does not offer goes back to Default, since the run would refuse it.
+ */
+function LocalEffortRow({ providerId, providerLevels, state, update }) {
+  const model = state[PROVIDER_SETTING_KEY.MODEL];
+  const { levels, fromModel } = useModelEffortLevels(providerId, model, providerLevels || NO_LEVELS);
+  const stored = state[PROVIDER_SETTING_KEY.EFFORT];
+  const unoffered = fromModel && Boolean(stored) && !levels.includes(stored);
+  useEffect(() => {
+    if (unoffered) update(PROVIDER_SETTING_KEY.EFFORT, '');
+  }, [unoffered, update]);
+  if (!levels.length) return null;
+  return (
+    <EffortRow
+      levels={levels} state={state} update={update}
+      hint={t('settings.effortHintLocal')} description={t('settings.effortDescLocal')}
+    />
+  );
+}
 
 /**
  * The row state for a polled server status: null until the first poll answers,
@@ -33,6 +60,8 @@ export function rowStatus(serverStatus) {
  * @param {boolean} props.consoleOpen
  * @param {string} props.modelsError  message shown when the model list failed to load
  * @param {React.ReactNode} props.modelRow  the provider's own model picker
+ * @param {string} props.providerId  the server's provider id, to ask for the selected model's effort levels
+ * @param {{effort_levels?: string[]}} [props.providerConfig]  ai_providers.json entry; its `effort_levels` stand when the server does not list the model's own
  * @param {React.ReactNode} [props.apiKeyRow]  the provider's key row, when it takes one
  * @param {object} props.state  settings state
  * @param {(patch: object) => void} props.update  settings updater
@@ -43,7 +72,7 @@ export function rowStatus(serverStatus) {
  * @returns {JSX.Element}
  */
 export function LocalApiTabLayout({
-  serverStatus, offlineMessage, onToggleConsole, consoleOpen, modelsError, modelRow, apiKeyRow,
+  serverStatus, offlineMessage, onToggleConsole, consoleOpen, modelsError, modelRow, providerId, providerConfig, apiKeyRow,
   state, update, subagentsDescription, subagentsAriaLabel, testDisabled, concurrency,
 }) {
   return (
@@ -58,6 +87,7 @@ export function LocalApiTabLayout({
       />
       {modelsError && <div className="settings-row"><span className="settings-error">{modelsError}</span></div>}
       {modelRow}
+      <LocalEffortRow providerId={providerId} providerLevels={providerConfig?.effort_levels} state={state} update={update} />
       {apiKeyRow}
       <TimeLimitSetting state={state} update={update} providerType={PROVIDER_CLASSIFICATION.LOCAL_API} />
       <LocalApiSubagentsRow

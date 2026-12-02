@@ -56,7 +56,7 @@ export { getRunDiff } from './runDiff.js';
 
 export {
   getAiClients, getClientModels, checkCmdPath, testProviderConnection,
-  getKnownModels, getProviderConfigs, getProviderKeyStatus,
+  getKnownModels, getProviderConfigs, getProviderKeyStatus, getEffortLevels,
 } from './providers.js';
 
 export {
