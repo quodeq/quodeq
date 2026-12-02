@@ -11,6 +11,7 @@ from flask import Response, request
 
 from quodeq.api._constants import CODE_INVALID_INPUT
 from quodeq.api.helpers import ClientMessageError, json_error
+from quodeq.core.run.effort import effort_error
 from quodeq.core.types.provider import ProviderType
 from quodeq.services.tooling_mixin import get_allowed_client_ids as _get_allowed_ai_cmds
 from quodeq.shared.cmd_path_policy import ai_cmd_path_error  # noqa: F401 — re-export/patch target
@@ -131,19 +132,13 @@ def validate_ai_cmd(ai_cmd: str | None, env: dict[str, str] | None = None) -> tu
 def validate_ai_effort(
     ai_cmd: str | None, ai_effort: str | None, provider_configs: Mapping[str, dict],
 ) -> tuple[Response, int] | None:
-    """An effort must be one of the provider's ``effort_levels``.
+    """An effort must be one of the provider's ``effort_levels`` (``core.run.effort``).
 
     The error names the accepted levels, never the requested value, so
     nothing from the request is echoed back.
     """
-    levels = provider_configs.get(ai_cmd or "", {}).get("effort_levels", ())
-    if not ai_effort or ai_effort in levels:
-        return None
-    message = (
-        f"Unsupported effort. This provider accepts: {', '.join(levels)}."
-        if levels else "This provider has no effort setting."
-    )
-    return json_error(message, HTTPStatus.BAD_REQUEST, CODE_INVALID_INPUT)
+    message = effort_error(ai_cmd, ai_effort, provider_configs)
+    return None if message is None else json_error(message, HTTPStatus.BAD_REQUEST, CODE_INVALID_INPUT)
 
 
 def validate_ai_model(
