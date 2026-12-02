@@ -77,6 +77,14 @@ describe('ModelPopover on Evaluate', () => {
     expect(await screen.findByRole('button', { name: /claude.*opus/ })).toHaveTextContent('claude · opus · high effort');
   });
 
+  it('says thinking off for a model server at effort none', async () => {
+    localStorage.setItem('cc-active-provider', 'ollama');
+    localStorage.setItem('cc-ollama-model', 'qwen3:8b');
+    localStorage.setItem('cc-ollama-effort', 'none');
+    setup();
+    expect(await screen.findByRole('button', { name: /ollama.*qwen3/ })).toHaveTextContent('ollama · qwen3:8b · thinking off');
+  });
+
   it('all model settings navigates to settings', async () => {
     const { onGoToSettings } = setup();
     await openPopover();
@@ -109,6 +117,34 @@ describe('ModelPopover on Evaluate', () => {
     fireEvent.click(await screen.findByRole('tab', { name: 'Ollama' }));
     expect(await screen.findByRole('button', { name: 'use qwen3:8b' })).toBeInTheDocument();
     expect(localStorage.getItem('cc-active-provider')).toBeNull();
+  });
+
+  it('a local provider offers its effort levels and keeps the stored one', async () => {
+    localStorage.setItem('cc-ollama-model', 'qwen3:8b');
+    localStorage.setItem('cc-ollama-effort', 'low');
+    setup({ getProviderConfigs: vi.fn().mockResolvedValue({ ollama: { effort_levels: ['none', 'low'] } }) });
+    await openPopover();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Ollama' }));
+    expect(await screen.findByLabelText('Effort')).toHaveTextContent('Low');
+    fireEvent.click(screen.getByRole('button', { name: 'use qwen3:8b' }));
+    expect(localStorage.getItem('cc-active-provider')).toBe('ollama');
+    expect(localStorage.getItem('cc-ollama-effort')).toBe('low');
+  });
+
+  it('a local model is asked for its own levels, and a stored level it lacks is saved as Default', async () => {
+    localStorage.setItem('cc-ollama-model', 'qwen3:8b');
+    localStorage.setItem('cc-ollama-effort', 'low');
+    const getEffortLevels = vi.fn().mockResolvedValue({ levels: ['none', 'on'], source: 'model' });
+    setup({
+      getProviderConfigs: vi.fn().mockResolvedValue({ ollama: { type: 'api', effort_levels: ['none', 'low'] } }),
+      getEffortLevels,
+    });
+    await openPopover();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Ollama' }));
+    await waitFor(() => expect(screen.getByLabelText('Effort')).toHaveTextContent('Default'));
+    expect(getEffortLevels).toHaveBeenCalledWith('ollama', 'qwen3:8b');
+    fireEvent.click(screen.getByRole('button', { name: 'use qwen3:8b' }));
+    expect(localStorage.getItem('cc-ollama-effort') || '').toBe('');
   });
 
   it('popover never starts a scan', async () => {

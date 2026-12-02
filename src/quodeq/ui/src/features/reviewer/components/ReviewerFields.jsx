@@ -3,6 +3,7 @@ import { CliModelInput } from '../../settings/components/CliProviderRows.jsx';
 import { ModelPickerSelect } from '../../settings/components/LocalApiTabLayout.jsx';
 import { modelEffort, useClientModels } from '../../settings/hooks/useClientModels.js';
 import { useOllamaModels } from '../../settings/hooks/useOllamaModels.js';
+import { useProviderEffortLevels } from '../../settings/hooks/useProviderEffortLevels.js';
 import { defaultEffortLabel, effortLabel } from '../../settings/effortLabels.js';
 import { PROVIDER } from '../../../vocab/provider.js';
 import { t } from '../../../strings/index.js';
@@ -25,7 +26,8 @@ function OllamaModelField({ value, onChange }) {
 /** The model's effort as a select: Default (naming the model's own), then its levels. */
 function EffortSelect({ providerId, model, effort, onEffort }) {
   const { data: catalog } = useClientModels(providerId);
-  const { levels, defaultEffort } = modelEffort(catalog, model);
+  const staticLevels = useProviderEffortLevels(providerId, model);
+  const { levels, defaultEffort } = modelEffort(catalog, model, staticLevels);
   if (!levels.length) return null;
   return (
     <Select

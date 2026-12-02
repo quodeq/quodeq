@@ -44,7 +44,7 @@ function ModelSelector({ value, models, onChange, labelId }) {
   );
 }
 
-export default function OmlxTab({ state, update }) {
+export default function OmlxTab({ state, update, providerConfig }) {
   const { testOmlxConcurrency } = useApi();
   const apiKey = state[PROVIDER_SETTING_KEY.API_KEY] || '';
   const { omlxStatus, models, modelsError, reloadModels } = useOmlxModels({ apiKey });
@@ -63,6 +63,8 @@ export default function OmlxTab({ state, update }) {
       modelsError={modelsError}
       apiKeyRow={<ApiKeyRow providerId={PROVIDER.OMLX} update={update} description={t('settings.apiKeyDesc')} onSaved={reloadModels} />}
       modelRow={<LocalApiModelSelectRow hint={tRich('settings.omlxModelHint')} Control={ModelSelector} state={state} update={update} models={models} />}
+      providerId={PROVIDER.OMLX}
+      providerConfig={providerConfig}
       state={state}
       update={update}
       subagentsDescription={t('settings.omlxSubagentsDesc')}

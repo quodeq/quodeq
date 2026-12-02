@@ -49,16 +49,22 @@ function EffortPill({ active, onClick, children }) {
   );
 }
 
-function EffortRow({ levels, defaultEffort, state, update }) {
+/**
+ * The effort pills: Default, then *levels*. Callers other than a CLI pass
+ * their own hint and description.
+ */
+export function EffortRow({
+  levels, defaultEffort, state, update, hint = t('settings.effortHint'), description = t('settings.effortDesc'),
+}) {
   const effort = levels.includes(state[PROVIDER_SETTING_KEY.EFFORT]) ? state[PROVIDER_SETTING_KEY.EFFORT] : '';
   const defaultLabel = defaultEffortLabel(defaultEffort);
   return (
     <div className="settings-row">
       <SettingsRowLabel
         label={t('settings.effort')}
-        hint={t('settings.effortHint')}
+        hint={hint}
         hintAria={t('settings.effortHelpAria')}
-        description={t('settings.effortDesc')}
+        description={description}
       />
       <div className="settings-pill-group" role="group" aria-label={t('settings.effort')}>
         <EffortPill active={!effort} onClick={() => update(PROVIDER_SETTING_KEY.EFFORT, '')}>{defaultLabel}</EffortPill>

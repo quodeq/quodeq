@@ -50,12 +50,12 @@ function TabContent({ provider, providerConfig }) {
 
   if (classification === PROVIDER_CLASSIFICATION.LOCAL_API) {
     if (provider.id === PROVIDER.LLAMACPP) {
-      return <LlamaCppTab state={state} update={update} />;
+      return <LlamaCppTab state={state} update={update} providerConfig={providerConfig} />;
     }
     if (provider.id === PROVIDER.OMLX) {
-      return <OmlxTab state={state} update={update} />;
+      return <OmlxTab state={state} update={update} providerConfig={providerConfig} />;
     }
-    return <OllamaTab state={state} update={update} />;
+    return <OllamaTab state={state} update={update} providerConfig={providerConfig} />;
   }
   if (classification === PROVIDER_CLASSIFICATION.CLI) {
     return <CliProviderTab providerId={provider.id} providerConfig={providerConfig} state={state} update={update} />;

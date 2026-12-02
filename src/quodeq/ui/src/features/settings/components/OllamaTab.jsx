@@ -6,6 +6,7 @@ import { useOllamaLog } from '../ollama-log/OllamaLogContext.js';
 import { warnAndRethrow, toggleLogWindow } from '../settingsHelpers.js';
 import { t } from '../../../strings/index.js';
 import { tRich } from '../../../strings/rich.jsx';
+import { PROVIDER } from '../../../vocab/provider.js';
 
 const OLLAMA_MODEL_HINT = tRich('settings.ollamaModelHint');
 
@@ -25,7 +26,7 @@ function ModelSelector({ value, models, onChange, labelId }) {
   );
 }
 
-export default function OllamaTab({ state, update }) {
+export default function OllamaTab({ state, update, providerConfig }) {
   const { testOllamaConcurrency } = useApi();
   const ollamaLog = useOllamaLog();
   const { ollamaStatus, models, modelsError } = useOllamaModels();
@@ -45,6 +46,8 @@ export default function OllamaTab({ state, update }) {
       consoleOpen={ollamaLog.open}
       modelsError={modelsError}
       modelRow={<LocalApiModelSelectRow hint={OLLAMA_MODEL_HINT} Control={ModelSelector} state={state} update={update} models={models} />}
+      providerId={PROVIDER.OLLAMA}
+      providerConfig={providerConfig}
       state={state}
       update={update}
       subagentsDescription={t('settings.ollamaSubagentsDesc')}
