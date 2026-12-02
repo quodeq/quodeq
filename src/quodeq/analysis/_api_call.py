@@ -33,11 +33,11 @@ _log = logging.getLogger(__name__)
 _OLLAMA_DEFAULT_BASE = f"{OLLAMA_DEFAULT_BASE_URL}/v1"
 _OLLAMA_PUBLIC_PLACEHOLDER_KEY = "ollama"
 _OPENAI_API_HOST = "api.openai.com"
-_LOCAL_TIMEOUT = httpx.Timeout(connect=10.0, read=500.0, write=30.0, pool=10.0)
+_LOCAL_TIMEOUT = openai.Timeout(connect=10.0, read=500.0, write=30.0, pool=10.0)
 # Cloud calls get a finite timeout too: with max_retries=0 a stalled response
 # would otherwise block the analysis worker forever. Read budget matches the
 # SDK's own 600s default; a timeout lands in the existing lossy-file branch.
-_CLOUD_TIMEOUT = httpx.Timeout(connect=10.0, read=600.0, write=30.0, pool=10.0)
+_CLOUD_TIMEOUT = openai.Timeout(connect=10.0, read=600.0, write=30.0, pool=10.0)
 # Default output budget for local calls (QUODEQ_MAX_OUTPUT_TOKENS overrides,
 # 0 disables). Healthy per-batch responses are well under 4k tokens; the cap
 # bounds a runaway generation by output budget instead of only wall clock. A
@@ -112,7 +112,7 @@ def _resolve_max_tokens(config: ApiRunnerConfig, *, is_openai: bool) -> int | No
     return _DEFAULT_LOCAL_MAX_TOKENS
 
 
-def _resolve_timeout(config: ApiRunnerConfig, *, is_openai: bool) -> httpx.Timeout:
+def _resolve_timeout(config: ApiRunnerConfig, *, is_openai: bool) -> openai.Timeout:
     """Read budget for one completion call.
 
     Local servers serve one request per loaded model, so with N subagents a
@@ -132,7 +132,7 @@ def _resolve_timeout(config: ApiRunnerConfig, *, is_openai: bool) -> httpx.Timeo
         if is_openai or scale == 1:
             return base
         read = base.read * scale
-    return httpx.Timeout(
+    return openai.Timeout(
         connect=base.connect, read=read, write=base.write, pool=base.pool,
     )
 
