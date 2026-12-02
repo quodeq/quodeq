@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from quodeq.analysis.api_call_settings import record_call_settings
 from quodeq.analysis._api_source_gathering import (
     batch_files_by_size,
     gather_api_source_files,
@@ -205,6 +206,7 @@ def dispatch_api_batches(
     that answer is complete the model keeps thinking on; see ``_api_thinking``.
     """
     api_config = apply_learned_thinking(api_config)
+    record_call_settings(cfg, api_config, env)
     thinking_config = with_thinking_allowed(api_config)
     queue = deque(batch_files_by_size(ctx.source_files, api_prompt_char_budget(env)))
     while queue:

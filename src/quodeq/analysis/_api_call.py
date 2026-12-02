@@ -82,10 +82,8 @@ class ApiRunnerConfig:
 
 @functools.lru_cache(maxsize=_WARN_CACHE_MAX_BASES)
 def _warn_ollama_ctx_noop(api_base: str) -> None:
-    """One warning per base URL: Ollama's /v1 endpoint ignores num_ctx
-    (top-level and nested options alike, verified on 0.33.1), so a configured
-    context size never reaches the model there. The server-side setting is
-    the only lever."""
+    """One warning per base URL: Ollama's /v1 endpoint ignores num_ctx (verified
+    on 0.33.1); the server-side setting is the only lever."""
     _log.warning(
         "A context size is configured but %s looks like Ollama, whose "
         "OpenAI-compatible endpoint ignores per-request num_ctx. Set "
@@ -199,6 +197,12 @@ def _build_create_kwargs(prompt: str, config: ApiRunnerConfig) -> tuple[dict, bo
     return create_kwargs, is_openai
 
 
+def request_shape(config: ApiRunnerConfig) -> tuple[dict, float]:
+    """The kwargs (empty prompt) and read timeout of every call made with *config*."""
+    kwargs, is_openai = _build_create_kwargs("", config)
+    return kwargs, _resolve_timeout(config, is_openai=is_openai).read
+
+
 def _handle_call_exception(exc: Exception, config: ApiRunnerConfig, start: float) -> None:
     """React to an exception from ``chat.completions.create``.
 
@@ -254,17 +258,11 @@ def call_api(
     some findings were malformed returns ``(good_findings, False)`` -- the
     call succeeded end-to-end. Dropped malformed findings are logged (count)
     but do not set ``was_lossy``. Findings dropped only for a missing
-    ``snippet`` get one repair re-ask (see ``repair_snippetless``) before
-    they count as dropped; ``config.repair_enabled`` False
-    (QUODEQ_DISABLE_FINDING_REPAIR) turns that off.
-    See ``run_api_analysis`` for the marker contract.
-
-    The OpenAI client owns an httpx connection pool whose sockets count
-    against the process FD limit; the ``with`` block closes it so a long
-    scan (one call per file) doesn't exhaust the FD soft cap.
-
-    *client_factory* builds the OpenAI-compatible client (``openai.OpenAI``
-    by default); tests pass a fake.
+    ``snippet`` get one repair re-ask (``repair_snippetless``) unless
+    ``config.repair_enabled`` is False. See ``run_api_analysis`` for the
+    marker contract. The ``with`` block closes the client's connection pool,
+    so a long scan does not exhaust the FD soft cap. *client_factory* builds
+    the OpenAI-compatible client (``openai.OpenAI`` by default).
     """
     if config.api_base and config.api_base != _OLLAMA_DEFAULT_BASE:
         validate_url_safe(config.api_base, allow_private=True)
