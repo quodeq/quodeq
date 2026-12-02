@@ -11,13 +11,15 @@ A failed call keeps its time, any tokens the error reported and
 timeout, and the HTTP status. ``drops`` counts what became of the
 answer's findings (``core/run/call_drops``). When a snippet repair re-ask
 was made, ``usage`` and ``duration_s`` cover both requests and ``repair``
-says what the re-ask alone took.
+says what the re-ask alone took. A cut answer's text is kept and measured
+(``cut_answer_log``).
 """
 from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
+from quodeq.analysis.cut_answer_log import cut_answer_fields
 from quodeq.core.run.call_drops import call_drops
 from quodeq.core.run.file_outcomes import token_counts
 from quodeq.data.fs.file_records_store import append_call
@@ -67,6 +69,9 @@ def record_model_call(
     files = list(request.source_file_paths)
     repair = outcome.repair
     repair_usage = _counts(repair.get("usage")) if repair else None
+    cut = cut_answer_fields(
+        run_dir, dimension, files, model=config.model, truncated=outcome.truncated, cut=outcome.cut,
+    )
     append_call(run_dir, dimension, {
         "files": files,
         "status": status,
@@ -82,4 +87,5 @@ def record_model_call(
         "drops": call_drops(
             outcome.drops, written=written, files=files, findings=outcome.findings,
         ),
+        **cut,
     })
