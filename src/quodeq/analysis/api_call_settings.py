@@ -1,0 +1,64 @@
+"""Record what a dimension's model calls actually send in the run's ``settings.json``.
+
+Built from the same request the calls send (``_api_call.request_shape``), so
+the record shows the resolved values (output cap, thinking knobs, read
+timeout) and not the ones asked for. Never the prompt, never the key.
+"""
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from quodeq.analysis._api_call import ApiRunnerConfig, request_shape
+from quodeq.analysis._api_standards_text import api_prompt_char_budget
+from quodeq.analysis._config import AnalysisConfig
+from quodeq.config.analysis_env import (
+    api_read_timeout_override, context_size_override, max_output_tokens_override,
+)
+from quodeq.core.run.settings import redact_api_base, value_source
+from quodeq.data.fs.run_settings_store import record_api_settings
+
+__all__ = ["ApiRunnerConfig", "call_settings", "record_call_settings"]
+
+# How the files of a dimension reach the model, in the record's words.
+BATCHING_MODE = "size_budgeted"
+TRUNCATED_RETRY = "halves_then_thinking"
+
+
+def call_settings(api_config: ApiRunnerConfig, env: Mapping[str, str]) -> dict[str, Any]:
+    """The call settings of *api_config*, resolved as the calls send them."""
+    kwargs, read_timeout_s = request_shape(api_config)
+    extra = kwargs.get("extra_body", {})
+    return {
+        "model": kwargs["model"],
+        "api_base": redact_api_base(api_config.api_base),
+        "temperature": kwargs["temperature"],
+        "max_tokens": kwargs.get("max_tokens"),
+        "reasoning_effort": extra.get("reasoning_effort"),
+        "enable_thinking": extra.get("chat_template_kwargs", {}).get("enable_thinking"),
+        "context_size": extra.get("num_ctx"),
+        "json_mode": "response_format" in kwargs,
+        "read_timeout_s": read_timeout_s,
+        "n_subagents": api_config.n_subagents,
+        "batching": BATCHING_MODE,
+        "batch_prompt_chars": api_prompt_char_budget(env),
+        "truncated_retry": TRUNCATED_RETRY,
+        "finding_repair": api_config.repair_enabled,
+        "sources": {
+            "max_tokens": value_source(flag=False, env=max_output_tokens_override(env) is not None),
+            "read_timeout_s": value_source(flag=False, env=api_read_timeout_override(env) is not None),
+            "context_size": value_source(flag=False, env=context_size_override(env) is not None),
+        },
+    }
+
+
+def record_call_settings(cfg: AnalysisConfig, api_config: ApiRunnerConfig, env: Mapping[str, str]) -> None:
+    """Add *api_config*'s call settings to the run's record; a run without a run dir has none."""
+    run_dir = getattr(cfg.run_config, "run_dir", None)
+    if run_dir is None:
+        return
+    settings = call_settings(api_config, env)
+    if cfg.context_size > 0:
+        # The provider's own setting wins over QUODEQ_CONTEXT_SIZE.
+        settings["sources"]["context_size"] = "provider"
+    record_api_settings(run_dir, cfg.dimension, settings)

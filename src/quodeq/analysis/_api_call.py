@@ -33,11 +33,11 @@ _log = logging.getLogger(__name__)
 _OLLAMA_DEFAULT_BASE = f"{OLLAMA_DEFAULT_BASE_URL}/v1"
 _OLLAMA_PUBLIC_PLACEHOLDER_KEY = "ollama"
 _OPENAI_API_HOST = "api.openai.com"
-_LOCAL_TIMEOUT = httpx.Timeout(connect=10.0, read=500.0, write=30.0, pool=10.0)
+_LOCAL_TIMEOUT = openai.Timeout(connect=10.0, read=500.0, write=30.0, pool=10.0)
 # Cloud calls get a finite timeout too: with max_retries=0 a stalled response
 # would otherwise block the analysis worker forever. Read budget matches the
 # SDK's own 600s default; a timeout lands in the existing lossy-file branch.
-_CLOUD_TIMEOUT = httpx.Timeout(connect=10.0, read=600.0, write=30.0, pool=10.0)
+_CLOUD_TIMEOUT = openai.Timeout(connect=10.0, read=600.0, write=30.0, pool=10.0)
 # Default output budget for local calls (QUODEQ_MAX_OUTPUT_TOKENS overrides,
 # 0 disables). Healthy per-batch responses are well under 4k tokens; the cap
 # bounds a runaway generation by output budget instead of only wall clock. A
@@ -82,10 +82,8 @@ class ApiRunnerConfig:
 
 @functools.lru_cache(maxsize=_WARN_CACHE_MAX_BASES)
 def _warn_ollama_ctx_noop(api_base: str) -> None:
-    """One warning per base URL: Ollama's /v1 endpoint ignores num_ctx
-    (top-level and nested options alike, verified on 0.33.1), so a configured
-    context size never reaches the model there. The server-side setting is
-    the only lever."""
+    """One warning per base URL: Ollama's /v1 endpoint ignores num_ctx (verified
+    on 0.33.1); the server-side setting is the only lever."""
     _log.warning(
         "A context size is configured but %s looks like Ollama, whose "
         "OpenAI-compatible endpoint ignores per-request num_ctx. Set "
@@ -112,7 +110,7 @@ def _resolve_max_tokens(config: ApiRunnerConfig, *, is_openai: bool) -> int | No
     return _DEFAULT_LOCAL_MAX_TOKENS
 
 
-def _resolve_timeout(config: ApiRunnerConfig, *, is_openai: bool) -> httpx.Timeout:
+def _resolve_timeout(config: ApiRunnerConfig, *, is_openai: bool) -> openai.Timeout:
     """Read budget for one completion call.
 
     Local servers serve one request per loaded model, so with N subagents a
@@ -132,7 +130,7 @@ def _resolve_timeout(config: ApiRunnerConfig, *, is_openai: bool) -> httpx.Timeo
         if is_openai or scale == 1:
             return base
         read = base.read * scale
-    return httpx.Timeout(
+    return openai.Timeout(
         connect=base.connect, read=read, write=base.write, pool=base.pool,
     )
 
@@ -199,6 +197,12 @@ def _build_create_kwargs(prompt: str, config: ApiRunnerConfig) -> tuple[dict, bo
     return create_kwargs, is_openai
 
 
+def request_shape(config: ApiRunnerConfig) -> tuple[dict, float]:
+    """The kwargs (empty prompt) and read timeout of every call made with *config*."""
+    kwargs, is_openai = _build_create_kwargs("", config)
+    return kwargs, _resolve_timeout(config, is_openai=is_openai).read
+
+
 def _handle_call_exception(exc: Exception, config: ApiRunnerConfig, start: float) -> None:
     """React to an exception from ``chat.completions.create``.
 
@@ -254,17 +258,11 @@ def call_api(
     some findings were malformed returns ``(good_findings, False)`` -- the
     call succeeded end-to-end. Dropped malformed findings are logged (count)
     but do not set ``was_lossy``. Findings dropped only for a missing
-    ``snippet`` get one repair re-ask (see ``repair_snippetless``) before
-    they count as dropped; ``config.repair_enabled`` False
-    (QUODEQ_DISABLE_FINDING_REPAIR) turns that off.
-    See ``run_api_analysis`` for the marker contract.
-
-    The OpenAI client owns an httpx connection pool whose sockets count
-    against the process FD limit; the ``with`` block closes it so a long
-    scan (one call per file) doesn't exhaust the FD soft cap.
-
-    *client_factory* builds the OpenAI-compatible client (``openai.OpenAI``
-    by default); tests pass a fake.
+    ``snippet`` get one repair re-ask (``repair_snippetless``) unless
+    ``config.repair_enabled`` is False. See ``run_api_analysis`` for the
+    marker contract. The ``with`` block closes the client's connection pool,
+    so a long scan does not exhaust the FD soft cap. *client_factory* builds
+    the OpenAI-compatible client (``openai.OpenAI`` by default).
     """
     if config.api_base and config.api_base != _OLLAMA_DEFAULT_BASE:
         validate_url_safe(config.api_base, allow_private=True)

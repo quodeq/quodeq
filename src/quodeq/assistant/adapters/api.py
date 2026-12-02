@@ -28,7 +28,7 @@ from quodeq.shared.env_resolve import resolve_env
 from quodeq.shared.fault_isolation import run_isolated
 
 _logger = logging.getLogger(__name__)
-_TIMEOUT = httpx.Timeout(connect=10.0, read=500.0, write=30.0, pool=10.0)
+_TIMEOUT = openai.Timeout(connect=10.0, read=500.0, write=30.0, pool=10.0)
 _CAP_NOTE = "\n\n*(stopped: tool iteration limit reached)*"
 _OPENAI_API_HOST = "api.openai.com"
 # How often the stream-drain loop re-checks cancel.cancelled between chunks.

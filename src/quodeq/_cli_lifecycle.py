@@ -1,8 +1,7 @@
 """Evaluation run lifecycle — directory setup, RunLifecycleContext wiring,
 and cleanup.
 
-Split from ``cli_evaluation.py`` to keep each module under 300 lines.
-Re-exported from ``cli_evaluation.py`` so existing
+Split from ``cli_evaluation.py`` (300-line cap) and re-exported there, so
 ``quodeq.cli_evaluation.<name>`` imports and patches keep working.
 
 The names tests patch at ``quodeq.cli_evaluation.<name>``
@@ -36,6 +35,7 @@ from quodeq.analysis.subprocess import AnalysisError
 from quodeq.core.run.job_status import external_job_id
 from quodeq.core.types.project_source import ProjectLocation
 from quodeq._cli_env import resolve_time_limit
+from quodeq.cli_run_settings import record_run_settings
 from quodeq.config.ci_env import current_run_origin
 from quodeq._cli_resolution import ResolvedInputs
 from quodeq.data.fs.project_resolver import ProjectIdentity
@@ -229,9 +229,9 @@ def _run_lifecycle_body(
             context.set_commit_sha(git_head_sha(source), dirty=git_worktree_dirty(source))
         with context as lifecycle:
             try:
-                # "analyzing" gates dashboard per-dimension polling.
-                lifecycle.set_phase("analyzing")
+                lifecycle.set_phase("analyzing")  # gates dashboard per-dimension polling
                 _apply_time_budget(args, lifecycle, config)
+                record_run_settings(args, config, paths.run_dir, provider=ai_provider, model=ai_model)
                 result = hooks.execute_pipeline(args, config, paths.evidence_dir, paths.evaluation_dir)
                 record_deadline_if_hit(lifecycle, config)
                 record_provider_fatal_if_cancelled(lifecycle)
