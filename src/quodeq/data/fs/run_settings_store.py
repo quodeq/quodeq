@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from quodeq.core.run.settings import SETTINGS_FILENAME, new_record, with_api_settings
+from quodeq.core.run.settings import SETTINGS_FILENAME, SETTINGS_SCHEMA_VERSION, new_record, with_api_settings
 from quodeq.data.fs.run_artifacts import replace_json_file
 
 _logger = logging.getLogger(__name__)
@@ -49,3 +49,17 @@ def record_api_settings(run_dir: Path, dimension: str | None, api: Mapping[str, 
             replace_json_file(run_dir / SETTINGS_FILENAME, updated, indent=2)
         except (OSError, TypeError, ValueError) as exc:
             _logger.warning("Could not record the call settings in %s: %s", run_dir, exc)
+
+
+def record_run_section(run_dir: Path, key: str, value: Mapping[str, Any]) -> None:
+    """Set one top-level section of the record (``model_identity``, ``standards``).
+
+    Best effort like ``record_api_settings``: a failed write is logged.
+    """
+    with _write_lock:
+        updated = read_run_settings(run_dir) or {"schema_version": SETTINGS_SCHEMA_VERSION}
+        updated[key] = dict(value)
+        try:
+            replace_json_file(run_dir / SETTINGS_FILENAME, updated, indent=2)
+        except (OSError, TypeError, ValueError) as exc:
+            _logger.warning("Could not record %s in %s: %s", key, run_dir, exc)
