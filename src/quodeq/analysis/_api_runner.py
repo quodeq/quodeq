@@ -24,6 +24,7 @@ from quodeq.analysis._api_enrichment import (
     resolve_file_paths,
 )
 from quodeq.analysis.errors import FatalProviderError
+from quodeq.analysis.file_call_log import record_model_call
 from quodeq.analysis.mcp.precedent_signals import precedent_signals
 from quodeq.analysis.mcp.router import CompiledContext, FindingsRouter
 from quodeq.analysis.mcp.schemas import FileDoneStatus
@@ -257,6 +258,7 @@ def run_api_analysis(
     contract.
     """
     outcome, fatal_exc = _call_model(request, config)
+    record_model_call(request, config, outcome, fatal_exc)
     if outcome.truncated and request.defer_truncated:
         return True
     was_lossy = outcome.was_lossy

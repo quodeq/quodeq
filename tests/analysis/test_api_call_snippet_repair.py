@@ -119,7 +119,7 @@ class TestMergeRepaired:
 class TestFinishCallRepair:
     def test_recovered_findings_rejoin_the_kept_list(self):
         reask = MagicMock(return_value=[dict(_REPAIRED)])
-        findings, lossy, _ = finish_call(
+        findings, lossy, *_ = finish_call(
             "test-model", "stop", _payload(_GOOD, _SNIPPETLESS), 0.0, reask=reask,
         )
         assert lossy is False
@@ -139,7 +139,7 @@ class TestFinishCallRepair:
 
     def test_failed_repair_keeps_first_pass_findings_and_counts(self):
         reask = MagicMock(return_value=[])
-        findings, _, _ = finish_call(
+        findings, _, *_ = finish_call(
             "test-model", "stop", _payload(_GOOD, _SNIPPETLESS), 0.0, reask=reask,
         )
         assert [f["req"] for f in findings] == ["A-1"]
@@ -184,7 +184,7 @@ class TestCallApiRepairRoundTrip:
         with patch("openai.OpenAI") as mock_oa:
             client = self._client(responses)
             mock_oa.return_value.__enter__.return_value = client
-            findings, lossy, _ = call_api("the source", config or _config())
+            findings, lossy, *_ = call_api("the source", config or _config())
         return findings, lossy, client
 
     def test_repair_disabled_skips_the_reask(self):
