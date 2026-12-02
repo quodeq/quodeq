@@ -50,6 +50,9 @@ class CacheContext:
     # Files the provider can never send (API size cap, unreadable, symlink):
     # outside ``files``, counted so coverage can show them.
     excluded: int = 0
+    # The dimension and its excluded files by path, for the per-file records.
+    dimension: str = ""
+    excluded_files: tuple[str, ...] = ()
 
 
 def _invalidate_for_clean_scan(
@@ -114,4 +117,7 @@ def prepare_cache_context(
         _invalidate_for_clean_scan(dim_id, classify, cache, log=log)
     jsonl = dim_jsonl_path(config, dim_id)
     write_replayed_keys_sidecar(config, dim_id, classify.unconsolidated_hit_keys)
-    return CacheContext(cache, trust_model, files, classify, jsonl, excluded=len(excluded))
+    return CacheContext(
+        cache, trust_model, files, classify, jsonl,
+        excluded=len(excluded), dimension=dim_id, excluded_files=tuple(excluded),
+    )

@@ -34,6 +34,8 @@ from quodeq.analysis.run_types import RunConfig, AnalysisContext
 from quodeq.analysis.errors import REASON_CIRCUIT_BREAKER
 from quodeq.core.run.exit_reason import ExitReason
 from quodeq.data.fs.evidence_markers import tally_evidence_markers
+from quodeq.analysis.cache.file_outcomes_record import record_file_outcomes
+from quodeq.shared.log_sink import LoggerSink
 from quodeq.shared import cancellation
 from quodeq.analysis.cache._dimension_context import (
     CacheContext,
@@ -115,6 +117,7 @@ def _parse_dim_jsonl(
         _ok, evidence.files_failed = tally_evidence_markers(cctx.jsonl)
         evidence.files_total = len(cctx.files)
         evidence.files_excluded = cctx.excluded
+    record_file_outcomes(config, cctx, evidence, log=LoggerSink(_logger))
     return evidence
 
 
