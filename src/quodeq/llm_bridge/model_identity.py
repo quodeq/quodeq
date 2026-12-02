@@ -9,7 +9,13 @@ itself reports:
   modified time) and ``/api/show`` (format, family, parameter size,
   quantisation, runner, context length, the Modelfile parameters).
 - llama.cpp and oMLX: their OpenAI-compatible ``/v1/models`` entry (id,
-  owner, created; llama.cpp adds a ``meta`` block with sizes).
+  owner, created; llama.cpp adds a ``meta`` block with sizes). llama.cpp's
+  ``/props`` adds its build (as ``server_version``), the model file name,
+  which carries the quantisation, and the context size. oMLX has no such
+  endpoint, so its record has no version and no quantisation.
+
+A server that does not connect is asked nothing more after the first
+failure, so a hung server costs one timeout (5 s), not one per endpoint.
 
 Only what the server answered is recorded; a field it does not send stays
 absent, never guessed. A server that cannot be asked yields a record that
@@ -18,7 +24,9 @@ Metadata calls only: nothing here generates text.
 """
 from __future__ import annotations
 
+import http.client
 import json
+import ntpath
 import logging
 import urllib.error
 import urllib.request
@@ -50,7 +58,10 @@ _LLAMACPP_META_KEYS = ("n_params", "size", "n_ctx_train", "n_vocab", "n_embd", "
 
 FetchJson = Callable[[str, "Mapping[str, Any] | None", "Mapping[str, str]"], Any]
 
-_FETCH_ERRORS = (urllib.error.URLError, OSError, ValueError, TypeError, AttributeError, KeyError)
+# HTTPException covers a server that hangs up mid-answer or does not speak HTTP.
+_FETCH_ERRORS = (
+    urllib.error.URLError, OSError, http.client.HTTPException, ValueError, TypeError, AttributeError, KeyError,
+)
 
 
 def _fetch_json(url: str, body: Mapping[str, Any] | None, headers: Mapping[str, str]) -> Any:
@@ -124,13 +135,22 @@ class _Asker:
         self._root, self._fetch, self._headers = root, fetch, dict(headers or {})
         self.errors: list[str] = []
         self.answered = 0
+        self.down = False  # set when the server did not connect: nothing more is asked
+
+    @staticmethod
+    def _not_connected(exc: BaseException) -> bool:
+        # HTTPError is an OSError too, but it means the server answered.
+        return isinstance(exc, OSError) and not isinstance(exc, urllib.error.HTTPError)
 
     def ask(self, path: str, body: Mapping[str, Any] | None = None) -> Any:
         """The decoded answer of *path*, None (and an error kept) when it failed."""
+        if self.down:
+            return None
         try:
             data = self._fetch(f"{self._root}{path}", body, self._headers)
         except _FETCH_ERRORS as exc:
             self.errors.append(f"{path}: {_error_text(exc)}")
+            self.down = self.answered == 0 and self._not_connected(exc)
             return None
         self.answered += 1
         return data
@@ -185,7 +205,24 @@ def _openai_models_identity(server: str, root: str, model: str, api_key: str, fe
             found.update(_present(meta, _LLAMACPP_META_KEYS))
     elif data is not None:
         asker.errors.append(f"/v1/models: no model named {model!r}")
-    return asker.finish({"server": server}, found)
+    record: dict[str, Any] = {"server": server}
+    if server == SERVER_LLAMACPP and data is not None:
+        _llamacpp_props(asker.ask("/props"), record, found)
+    return asker.finish(record, found)
+
+
+def _llamacpp_props(props: Any, record: dict[str, Any], found: dict[str, Any]) -> None:
+    """What llama-server's ``/props`` adds: build, model file, context size."""
+    if not isinstance(props, Mapping):
+        return
+    if isinstance(props.get("build_info"), str) and props["build_info"]:
+        record["server_version"] = props["build_info"]
+    path = props.get("model_path")
+    if isinstance(path, str) and path:
+        found["model_file"] = ntpath.basename(path)  # the name only: it carries the quantisation
+    settings = props.get("default_generation_settings")
+    if isinstance(settings, Mapping) and isinstance(settings.get("n_ctx"), int):
+        found["n_ctx"] = settings["n_ctx"]
 
 
 def server_kind(provider: str | None) -> str | None:

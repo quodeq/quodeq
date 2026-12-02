@@ -1,6 +1,7 @@
 """What a local model server says about the run's model, from fake HTTP answers."""
 from __future__ import annotations
 
+import http.client
 import urllib.error
 
 from quodeq.llm_bridge.model_identity import model_identity
@@ -65,7 +66,23 @@ def test_unreachable_server_is_recorded_not_raised():
     server = FakeServer({"/api/version": down, "/api/tags": down, "/api/show": down})
     record = model_identity("ollama", "gemma4:26b", _OLLAMA, fetch=server)
     assert record["reachable"] is False and "model" not in record
-    assert len(record["errors"]) == 3 and record["requested"] == "gemma4:26b"
+    assert len(record["errors"]) == 1 and record["requested"] == "gemma4:26b"
+    # A server that does not connect is asked once, so a hung one costs one timeout.
+    assert [path for path, _, _ in server.asked] == ["/api/version"]
+
+
+def test_a_server_that_hangs_up_mid_answer_is_recorded_not_raised():
+    cut = http.client.IncompleteRead(b"{")
+    server = FakeServer({"/api/version": http.client.BadStatusLine("x"), "/api/tags": cut, "/api/show": cut})
+    record = model_identity("ollama", "gemma4:26b", _OLLAMA, fetch=server)
+    assert record["reachable"] is False and len(record["errors"]) == 3
+
+
+def test_an_http_error_status_does_not_stop_the_other_questions():
+    refused = urllib.error.HTTPError("u", 404, "not found", None, None)
+    server = FakeServer({"/api/version": refused, "/api/tags": _TAGS, "/api/show": _SHOW})
+    record = model_identity("ollama", "qwen3.8:27b-mlx", _OLLAMA, fetch=server)
+    assert record["reachable"] is True and record["model"]["digest"] == "5642e9"
 
 
 def test_unknown_model_keeps_what_the_server_did_answer():
@@ -79,11 +96,14 @@ def test_unknown_model_keeps_what_the_server_did_answer():
 def test_llamacpp_records_the_v1_models_entry_and_meta():
     models = {"data": [{"id": "model.gguf", "owned_by": "llamacpp", "created": 1,
                         "meta": {"n_params": 7, "size": 9, "n_ctx_train": 4096, "other": "x"}}]}
-    server = FakeServer({"/v1/models": models})
+    props = {"build_info": "b6100-abc", "model_path": "/models/qwen-27b-Q4_K_M.gguf",
+             "default_generation_settings": {"n_ctx": 32768}, "chat_template": "long"}
+    server = FakeServer({"/v1/models": models, "/props": props})
     record = model_identity("llamacpp", "anything", "http://localhost:8080/v1", fetch=server)
     assert record["model"] == {"id": "model.gguf", "owned_by": "llamacpp", "created": 1,
-                               "n_params": 7, "size": 9, "n_ctx_train": 4096}
-    assert "server_version" not in record
+                               "n_params": 7, "size": 9, "n_ctx_train": 4096,
+                               "model_file": "qwen-27b-Q4_K_M.gguf", "n_ctx": 32768}
+    assert record["server_version"] == "b6100-abc" and "errors" not in record
 
 
 def test_omlx_sends_its_key_and_matches_by_id():
