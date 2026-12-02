@@ -31,6 +31,7 @@ from quodeq.analysis.mcp.precedent_signals import precedent_signals
 from quodeq.analysis.mcp.router import CompiledContext, FindingsRouter
 from quodeq.analysis.mcp.schemas import FileDoneStatus
 from quodeq.analysis.mcp.finding_admission import run_catalog
+from quodeq.analysis.server_turn import in_server_turn
 from quodeq.context.project_shape import detect_shape
 from quodeq.context.trust_model import resolve_trust_model
 from quodeq.data.fs.standards_loader import load_compiled_refs, load_compiled_requirements
@@ -217,7 +218,7 @@ def _call_model(
     """
     start = time.monotonic()
     try:
-        return call_api(request.prompt, config), None
+        return in_server_turn(call_api, request.prompt, config), None  # may step aside first
     except FatalProviderError as exc:
         return failed_call(exc, start), exc
 

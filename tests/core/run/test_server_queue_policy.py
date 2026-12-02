@@ -36,8 +36,8 @@ def test_queue_class_parsing():
 def test_queue_settings_record():
     stats = QueueStats(server="http://localhost:11434", queue_class=QueueClass.AUTOMATED, exclusive=False)
     stats.waited_s = 12.34567
-    stats.yield_intervals = [("t1", "t2"), ("t3", "t4")]
-    stats.yielded_s = 34.5
+    stats.add_yield("t1", "t2", 30.0)
+    stats.add_yield("t3", "t4", 4.5)
     stats.waited_behind = 2
     block = queue_settings(stats)
     assert block == {

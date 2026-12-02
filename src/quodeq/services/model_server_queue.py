@@ -1,11 +1,12 @@
-"""A run's place in the model-server line: wait for its turn, then let go.
+"""A run's place in the model-server line: wait for its turn, step aside, let go.
 
 The rules live in ``core/run/server_queue``; the file and its lock in
 ``data/fs/server_queue_store``. A :class:`ServerLease` is one run's handle:
 ``wait_turn`` blocks until the line lets it use the server (or the wait
-times out) and ``release`` hands the server on. A poll that cannot read or
-lock the line is tried again on the next poll; only several failures in a
-row give up, with :class:`ServerQueueUnavailable`. It counts what it
+times out), ``should_yield`` and ``yield_turn`` are what the analysis asks
+between model calls, and ``release`` hands the server on. A poll that cannot
+read or lock the line is tried again on the next poll; only several failures
+in a row give up, with :class:`ServerQueueUnavailable`. It counts what it
 did in a :class:`QueueStats` for the run's ``settings.json``.
 
 The clock is injected, so tests drive waits without sleeping.
@@ -17,7 +18,8 @@ from collections.abc import Callable
 from typing import Protocol
 
 from quodeq.core.run.server_queue import (
-    QueueRequest, QueueState, describe_wait, enqueue, release, try_acquire, waited_behind_count,
+    QueueRequest, QueueState, describe_wait, enqueue, release, should_yield, step_aside,
+    try_acquire, waited_behind_count,
 )
 from quodeq.core.observability import NULL_LOG, LogSink
 from quodeq.core.run.server_queue_policy import QueueStats
@@ -153,6 +155,37 @@ class ServerLease:
         self.stats.waited_s = self._wait(timeout_s, why="Waiting")
         if self.stats.waited_s:
             self._log.info(f"Model server {self._store.key} is ours after {self.stats.waited_s:.0f}s in line")
+
+    def should_yield(self) -> bool:
+        """True when a run ahead in line (a manual run) is waiting for the server we hold."""
+        if not self._held:
+            return False
+        token = self._request.token
+        try:
+            state = self._store.transact(lambda s: s)
+        except OSError as exc:
+            self._log.warning(f"Could not read the model-server queue; carrying on: {exc}")
+            return False
+        self.stats.waited_behind = max(self.stats.waited_behind, waited_behind_count(state, token))
+        return should_yield(state, token)
+
+    def yield_turn(self) -> None:
+        """Step aside for the run ahead, wait for our turn again, and record the gap."""
+        token = self._request.token
+        left_at = self._clock.now_iso()
+        start = self._clock.monotonic()
+
+        def _aside(state: QueueState) -> QueueState:
+            self.stats.waited_behind = max(self.stats.waited_behind, waited_behind_count(state, token))
+            return step_aside(state, token, left_at)
+
+        self._store.transact(_aside)
+        self._held = False
+        self._log.info(f"Stepping aside: a manual run is waiting for the model server {self._store.key}")
+        self._wait(None, why="Paused, waiting")
+        seconds = self._clock.monotonic() - start
+        self.stats.add_yield(left_at, self._clock.now_iso(), seconds)
+        self._log.info(f"Back on the model server {self._store.key} after {seconds:.0f}s aside")
 
     def release(self) -> None:
         """Leave the line, holding or waiting. Safe to call more than once."""

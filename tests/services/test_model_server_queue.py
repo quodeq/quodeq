@@ -1,4 +1,4 @@
-"""ServerLease: waiting, timeout and the stats it records, driven by a fake clock."""
+"""ServerLease: waiting, timeout, yield and the stats it records, driven by a fake clock."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -106,13 +106,38 @@ def test_exclusive_waits_for_runs_already_in_line():
     assert excl.held and excl.stats.waited_s == 10.0
 
 
-def test_release_counts_the_runs_that_waited_behind():
+def test_automated_holder_yields_to_manual_and_records_it():
+    store = _MemoryStore()
+    clock = _FakeClock()
+    auto = _lease(store, "auto", QueueClass.AUTOMATED, clock=clock)
+    auto.wait_turn(timeout_s=None)
+    assert not auto.should_yield()
+    store.state = enqueue(store.state, QueueRequest("man", pid=7), "t1")
+    assert auto.should_yield()
+
+    def manual_runs_and_ends():
+        store.state = try_acquire(store.state, "man", "t")
+        store.state = release(store.state, "man")
+
+    clock.events = [lambda: None, manual_runs_and_ends]
+    auto.yield_turn()
+    assert auto.held and auto.stats.yielded_s == 10.0
+    assert auto.stats.yield_intervals == [("t+0", "t+10")]
+    assert auto.stats.waited_behind == 1
+
+
+def test_manual_holder_never_yields():
     store = _MemoryStore()
     lease = _lease(store, "m")
     lease.wait_turn(timeout_s=None)
     store.state = enqueue(store.state, QueueRequest("m2", pid=3), "t1")
+    assert not lease.should_yield()
     lease.release()
     assert lease.stats.waited_behind == 1
+
+
+def test_should_yield_is_false_when_not_holding():
+    assert not _lease(_MemoryStore(), "idle", QueueClass.AUTOMATED).should_yield()
 
 
 class _FlakyStore(_MemoryStore):

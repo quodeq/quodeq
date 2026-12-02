@@ -4,7 +4,8 @@ A run on a local model server (Ollama, oMLX, llama.cpp, or any API provider
 at a loopback address) waits for its turn before it starts, so two quodeq
 evaluations never share the server. Manual runs (the default) go before
 automated ones (``--queue-class automated`` / ``QUODEQ_QUEUE_CLASS``, for
-CI). ``--exclusive`` / ``QUODEQ_EXCLUSIVE=1`` is for
+CI); an automated run steps aside between model calls when a manual run
+waits. ``--exclusive`` / ``QUODEQ_EXCLUSIVE=1`` is for
 experiments: the run waits for everyone already in line, and everyone who
 comes after waits for it. ``--queue-timeout`` / ``QUODEQ_QUEUE_TIMEOUT``
 bounds the wait before the start (0 = no limit); a run that gives up exits 1,
@@ -29,6 +30,7 @@ from pathlib import Path
 from quodeq._cli_env import cli_environ
 from quodeq.analysis.provider_cache import get_provider_configs
 from quodeq.analysis.runner import EvaluationError
+from quodeq.analysis.server_turn import ServerTurnGate, install_server_gate
 from quodeq.core.run.exit_code import RunExitCode
 from quodeq.core.run.server_queue import QueueClass, QueueRequest
 from quodeq.core.run.server_queue_policy import (
@@ -126,8 +128,9 @@ def model_server_turn(
 ) -> Iterator[QueueStats | None]:
     """Hold the run's turn on the model server for the block (None when the run is not queued).
 
-    Waits before the block starts. Raises EvaluationError when the wait
-    times out or the line cannot be used (exit 1, "could not start").
+    Waits before the block starts; an automated run may step aside inside
+    it. Raises EvaluationError when the wait times out or the line cannot be
+    used (exit 1, "could not start").
     """
     key = None if getattr(args, "dry_run", False) else queued_server_key(provider)
     if key is None:
@@ -158,8 +161,13 @@ def model_server_turn(
     except BaseException:
         lease.release()  # Ctrl+C or a kill while waiting: leave the line now
         raise
+    steps_aside = options.queue_class == QueueClass.AUTOMATED and not options.exclusive
+    if steps_aside:
+        install_server_gate(ServerTurnGate(lease, log))
     try:
         yield stats
     finally:
+        if steps_aside:
+            install_server_gate(None)
         lease.release()
         record_run_section(run_dir, QUEUE_SETTINGS_KEY, queue_settings(stats))
