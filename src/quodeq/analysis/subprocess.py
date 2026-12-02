@@ -63,6 +63,7 @@ from quodeq.core.constants import MCP_STYLE_CLI_REGISTER, MCP_STYLE_CONFIG_FILE
 from quodeq.core.stream.events import copilot_error, parse_stream_event
 from quodeq.shared.utils import sanitize_sensitive
 from quodeq.shared.utils import get_ai_cmd, get_ai_cmd_path, get_ai_effort, get_ai_model
+from quodeq.core.run.run_models import provider_model
 
 
 _log = logging.getLogger(__name__)
@@ -201,7 +202,7 @@ def _resolve_provider_config(
     configs = get_provider_configs()
     provider_cfg = configs.get(ai_cmd, {})
 
-    model = cfg.ai_model or provider_cfg.get("model", "")
+    model = provider_model(cfg.ai_model, provider_cfg) or ""
     api_base = provider_cfg.get("api_base", "")
     api_key_env = provider_cfg.get("api_key_env", "")
     api_key = env.get(api_key_env, "") if api_key_env else ""

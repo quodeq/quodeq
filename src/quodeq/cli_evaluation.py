@@ -77,6 +77,7 @@ from quodeq._cli_pipeline_exec import execute_pipeline, save_manifest
 from quodeq.analysis.effort import run_effort_error
 from quodeq.core.run.exit_code import RunExitCode
 from quodeq.cli_server_queue import queue_args_error
+from quodeq.llm_bridge.thinking_levels import model_thinking_values
 
 
 class RunConfigLocals(NamedTuple):
@@ -193,7 +194,14 @@ def _check_evaluate_args(args: argparse.Namespace) -> int | None:
         )
         return 1
 
-    effort_error = run_effort_error(cli_environ())
+    env = dict(cli_environ())
+    # The models as build_run_config resolves them, so the check covers the
+    # models the calls go to.
+    run_locals = _resolve_run_config_locals(args, env)
+    effort_error = run_effort_error(
+        env, ai_model=run_locals.effective_ai_model, subagent_model=run_locals.subagent_model,
+        thinking_values=model_thinking_values,
+    )
     if effort_error is not None:
         # A bad argument, so argparse's code; never a run at another level.
         log_error(f"Error: {effort_error}")

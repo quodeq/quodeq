@@ -109,6 +109,34 @@ def list_ollama_models(base_url: str | None = None) -> list[dict]:
     return _get_json(f"{base_url}/api/tags", _model_list, "Could not list Ollama models: %s", [])
 
 
+def _thinking_values(data: Any) -> list | None:
+    """The thinking values in an ``/api/show`` answer: ``[False]`` for a model
+    that cannot think, None for one whose levels the server does not list."""
+    if "thinking" not in data.get("capabilities", []):
+        return [False]
+    values = (data.get("thinking") or {}).get("values")
+    return list(values) if isinstance(values, list) and values else None
+
+
+def get_ollama_thinking_values(model: str, base_url: str | None = None) -> list | None:
+    """The thinking values *model* defines (``/api/show`` ``thinking.values``,
+    e.g. ``[False, True]`` or ``[False, "low", "medium"]``), or None when the
+    server cannot be reached or does not say."""
+    base_url = _resolved_base(base_url)
+    url = f"{base_url}/api/show"
+    try:
+        validate_url_safe(url, allow_loopback=True)
+        req = urllib.request.Request(
+            url, data=json.dumps({"model": model}).encode(),
+            headers={"Content-Type": "application/json"}, method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=LOCAL_SERVER_PROBE_TIMEOUT_S) as resp:
+            return _thinking_values(json.loads(resp.read()))
+    except _PROBE_ERRORS as exc:
+        _log.warning("Could not read the thinking levels of %s from Ollama: %s", model, exc)
+        return None
+
+
 def _first_running_model(data: Any) -> dict | None:
     models = data.get("models", [])
     if not models:

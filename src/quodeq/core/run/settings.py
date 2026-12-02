@@ -8,7 +8,10 @@ sends something different is kept under ``api_by_dimension`` with only the
 values that differ, so a setting that changes mid-run is on the record.
 
 ``sources`` says where a value came from when that is cheap to know:
-``flag``, ``env`` or ``default``.
+``flag``, ``env`` or ``default``. ``run.effort_levels`` lists, for each
+model the run calls, the levels the effort was chosen from and whose they
+are: the model's (``model``, read from its server) or the provider's
+(``provider``).
 """
 from __future__ import annotations
 

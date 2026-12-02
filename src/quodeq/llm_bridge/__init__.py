@@ -15,6 +15,7 @@ from quodeq.llm_bridge._providers import (
 from quodeq.llm_bridge._ollama import (
     get_ollama_status,
     list_ollama_models,
+    get_ollama_thinking_values,
     estimate_max_agents,
     run_concurrency_test,
 )
@@ -47,6 +48,7 @@ __all__ = [
     "resolve_test_endpoint",
     "get_ollama_status",
     "list_ollama_models",
+    "get_ollama_thinking_values",
     "estimate_max_agents",
     "run_concurrency_test",
     "get_llamacpp_status",

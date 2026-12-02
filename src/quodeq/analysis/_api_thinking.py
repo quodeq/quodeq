@@ -18,15 +18,22 @@ import dataclasses
 import threading
 from typing import TYPE_CHECKING
 
+from quodeq.core.run.effort import EFFORT_ON
+
 if TYPE_CHECKING:
     from quodeq.analysis._api_call import ApiRunnerConfig
 
 # ``reasoning_effort`` values sent with a call.
 REASONING_OFF = "none"
 REASONING_LOW = "low"
-# Every level a model server's ``effort_levels`` may list (ai_providers.json),
-# sent as is.
-REASONING_LEVELS = frozenset({REASONING_OFF, "minimal", REASONING_LOW, "medium", "high"})
+# Every level a run may send, as is: the model servers' ``effort_levels``
+# (ai_providers.json) and the levels Ollama models define themselves
+# (``thinking.values``; ``on`` stands for the plain ``true`` of a model whose
+# thinking is a switch, see ``core.run.effort``). Which of them the selected
+# model takes is checked when the run starts.
+REASONING_LEVELS = frozenset({
+    REASONING_OFF, EFFORT_ON, "minimal", REASONING_LOW, "medium", "high", "xhigh", "max",
+})
 
 # (api_base, model) pairs that only answer with thinking allowed. Kept for the
 # process, not the dispatch call: a dimension's files arrive a few per call,
@@ -59,9 +66,10 @@ def apply_learned_thinking(config: ApiRunnerConfig) -> ApiRunnerConfig:
 def reasoning_level(effort: str | None) -> str:
     """The thinking level sent for *effort* (the run's AI_EFFORT); off when unset.
 
-    Raises ValueError for a level a model server does not take. The run
-    start already refuses it (``analysis.effort.run_effort_error``); a silent
-    fallback here would send a level nobody asked for.
+    Raises ValueError for a level no model server takes. The run start
+    already refuses any level the selected model lacks
+    (``analysis.effort.run_effort_error``); a silent fallback here would send
+    a level nobody asked for.
     """
     if not effort:
         return REASONING_OFF

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from tests._cwd_guard import _cwd_leak_guard
 from tests._offline_dns import _offline_dns
+from tests._offline_thinking_levels import _offline_thinking_levels
 from tests._session_client import _session_test_client
 from tests._windows_launch import (
     _windows_launch_rules,
@@ -20,6 +21,7 @@ from tests._windows_launch import (
 __all__ = [
     "_cwd_leak_guard",
     "_offline_dns",
+    "_offline_thinking_levels",
     "_session_test_client",
     "_windows_launch_rules",
     "argv_as_written",

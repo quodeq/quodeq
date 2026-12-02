@@ -16,6 +16,8 @@ from quodeq.data.fs.run_settings_store import read_run_settings
 
 pytest.importorskip("openai", reason="requires the openai SDK")
 
+# The model's /api/show thinking.values, as the fake server lists them.
+_MODEL_VALUES = [False, "minimal", "low", "high", "xhigh"]
 _OLLAMA = {"ollama": {"type": "api", "model": "m", "api_base": "http://localhost:11434/v1"}}
 
 
@@ -44,7 +46,8 @@ def _record_for(tmp_path: Path, monkeypatch, effort: str | None) -> dict:
     run_config = RunConfig(src=str(repo), language="python", run_dir=run_dir,
                            options=AnalysisOptions(ai_model="m", ai_effort=effort))
     args = argparse.Namespace(pool_budget=None, require_complete=False)
-    record_run_settings(args, run_config, run_dir, provider="ollama", model="m")
+    record_run_settings(args, run_config, run_dir, provider="ollama", model="m",
+                        thinking_values=lambda *_: _MODEL_VALUES)
     cfg = AnalysisConfig(ai_cmd="ollama", ai_model="m", ai_effort=effort, dimension="security",
                          jsonl_file=tmp_path / "e.jsonl", run_config=run_config)
     with patch("quodeq.analysis.subprocess.get_provider_configs", return_value=_OLLAMA), \
@@ -54,10 +57,13 @@ def _record_for(tmp_path: Path, monkeypatch, effort: str | None) -> dict:
     return read_run_settings(run_dir)
 
 
-@pytest.mark.parametrize("effort, thinking", [("none", False), ("minimal", True), ("low", True), ("high", True)])
+@pytest.mark.parametrize("effort, thinking", [
+    ("none", False), ("minimal", True), ("low", True), ("high", True), ("xhigh", True),
+])
 def test_the_asked_effort_is_the_one_sent(tmp_path, monkeypatch, effort, thinking):
     record = _record_for(tmp_path, monkeypatch, effort)
     assert record["run"]["effort"] == record["api"]["reasoning_effort"] == effort
+    assert effort in record["run"]["effort_levels"][0]["levels"]
     assert (record["api"]["enable_thinking"], record["api"]["truncated_retry"]) == (thinking, "halves")
 
 

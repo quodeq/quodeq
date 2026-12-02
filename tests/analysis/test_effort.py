@@ -30,8 +30,29 @@ def test_a_provider_without_levels_takes_no_effort(provider):
 
 def test_the_run_error_names_the_variable_value_and_provider():
     with patch("quodeq.analysis.effort.get_provider_configs", return_value=_CONFIGS):
-        message = run_effort_error({"AI_CMD": "ollama", "AI_EFFORT": "max"})
-    assert message.startswith("AI_EFFORT='max' for ollama: Unsupported effort.")
+        message = run_effort_error(
+            {"AI_CMD": "ollama", "AI_EFFORT": "max"}, ai_model="m", subagent_model=None,
+            thinking_values=lambda *_: None,
+        )
+    assert message.startswith("AI_EFFORT='max' for ollama: Unsupported effort. This provider accepts")
+
+
+def test_without_a_model_the_provider_default_is_the_model_checked():
+    asked = []
+    run_effort_error(
+        {"AI_CMD": "ollama", "AI_EFFORT": "minimal"}, ai_model=None, subagent_model=None,
+        thinking_values=lambda provider, model: asked.append(model) or [False, True],
+    )
+    assert asked == [get_provider_configs()["ollama"]["model"]]
+
+
+def test_the_pool_model_is_checked_too():
+    by_model = {"qwen": [False, "low"], "gemma": [False, True]}
+    message = run_effort_error(
+        {"AI_CMD": "ollama", "AI_EFFORT": "low", "QUODEQ_SUBAGENT_MODEL": "gemma"}, ai_model="qwen",
+        subagent_model=None, thinking_values=lambda _p, model: by_model[model],
+    )
+    assert message == "AI_EFFORT='low' for ollama: Unsupported effort. Model gemma accepts: none, on."
 
 
 def test_model_servers_take_every_thinking_level_minimal_included():
@@ -55,9 +76,12 @@ def test_reasoning_level_is_off_on_default_and_refuses_unknown_levels():
 
 def test_evaluate_exits_2_before_any_check_when_the_effort_is_refused(monkeypatch, capsys):
     from quodeq.cli import run_evaluate
-    monkeypatch.setenv("AI_CMD", "codex")
-    monkeypatch.setenv("AI_EFFORT", "bogus")
-    with patch("quodeq.cli_evaluation.check_evaluate_prereqs") as prereqs:
+    monkeypatch.setenv("AI_CMD", "ollama")
+    monkeypatch.setenv("AI_MODEL", "gemma4")
+    monkeypatch.setenv("AI_EFFORT", "low")
+    with patch("quodeq.cli_evaluation.check_evaluate_prereqs") as prereqs, \
+         patch("quodeq.cli_evaluation.model_thinking_values", return_value=[False, True]):
         assert run_evaluate(argparse.Namespace()) == 2
     prereqs.assert_not_called()
-    assert "AI_EFFORT='bogus' for codex" in capsys.readouterr().err
+    assert "AI_EFFORT='low' for ollama: Unsupported effort. Model gemma4 accepts: none, on." in (
+        capsys.readouterr().err)
