@@ -18,7 +18,7 @@ def _request(run_dir, **overrides):
 def _outcome(**overrides):
     values = {"was_lossy": False, "truncated": False, "finish_reason": "stop", "duration_s": 4.2,
               "usage": SimpleNamespace(completion_tokens=300), "error": None,
-              "drops": None, "findings": []}
+              "drops": None, "findings": [], "repair": None}
     values.update(overrides)
     return SimpleNamespace(**values)
 
@@ -57,3 +57,11 @@ def test_token_counts_reads_usage_and_reasoning_tokens():
                                    "reasoning_tokens": 5}
     assert token_counts(None) is None
     assert token_counts(SimpleNamespace()) is None
+
+
+def test_a_repair_re_ask_is_counted_in_the_call_tokens(tmp_path):
+    repair = {"duration_s": 1.5, "usage": SimpleNamespace(completion_tokens=40, prompt_tokens=900)}
+    record_model_call(_request(tmp_path), _CONFIG, _outcome(repair=repair))
+    (call,) = read_calls(tmp_path, "security")
+    assert call["usage"] == {"completion_tokens": 340, "prompt_tokens": 900}
+    assert call["repair"] == {"duration_s": 1.5, "usage": {"completion_tokens": 40, "prompt_tokens": 900}}

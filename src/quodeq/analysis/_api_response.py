@@ -44,6 +44,7 @@ class CallOutcome(NamedTuple):
     # ones, ``repaired`` by the snippet re-ask, ``dropped`` and the drop
     # ``reasons``. The runner adds what routing dropped (``call_drops``).
     drops: Mapping[str, object] | None = None
+    repair: Mapping[str, object] | None = None  # the re-ask's duration_s and raw usage (``RepairReask``)
 
 
 # Instruction for the repair re-ask: the model already holds the source (the
@@ -101,6 +102,8 @@ def repair_snippetless(
     create_kwargs: dict,
     model: str,
     repairable: list[dict],
+    *,
+    usage_sink: list[object] | None = None,
 ) -> list[dict]:
     """One follow-up call asking the model to complete its own snippetless
     findings. Returns the validated findings it came back with; ``[]`` on any
@@ -133,6 +136,8 @@ def repair_snippetless(
             model, time.monotonic() - start, str(exc)[:300],
         )
         return []
+    if usage_sink is not None:
+        usage_sink.append(getattr(response, "usage", None))
     choice = response.choices[0] if response.choices else None
     text = (choice.message.content or "") if choice else ""
     findings, _ = parse_findings(text)
@@ -217,7 +222,10 @@ def _parse_answer(
     """Parse *text* and repair what a re-ask can: findings, dropped count, reasons, accounting.
 
     The accounting is the call's ``CallOutcome.drops``: ``parsed`` finding-shaped
-    values, ``valid`` after the repair, ``repaired`` by it, ``dropped`` and ``reasons``.
+    values, of which ``dropped`` failed validation (for ``reasons``), and the
+    findings the repair re-ask added (``repaired``), so ``parsed + repaired ==
+    valid + dropped`` however many the re-ask returns. The returned count and
+    reasons are credited for the repair, for the run-wide drop stats.
     """
     drop_reasons: dict[str, int] = {}
     dropped_nodes: list[dict] = []
@@ -225,12 +233,13 @@ def _parse_answer(
         text, drop_reasons=drop_reasons, dropped_sink=dropped_nodes,
     )
     parsed, first_valid = dropped + len(findings), len(findings)
+    first_dropped, first_reasons = dropped, dict(drop_reasons)
     if dropped and reask is not None:
         dropped = _apply_repair(
             findings, dropped, dropped_nodes, drop_reasons, reask, model,
         )
     drops = {"parsed": parsed, "valid": len(findings), "repaired": len(findings) - first_valid,
-             "dropped": dropped, "reasons": dict(drop_reasons)}
+             "dropped": first_dropped, "reasons": first_reasons}
     return findings, dropped, drop_reasons, drops
 
 
@@ -285,5 +294,6 @@ def finish_call(
         "Model %s returned %d valid findings in %.0fs (raw bytes: %d)",
         model, len(findings), elapsed, len(text),
     )
-    return CallOutcome(findings, truncated, truncated, finish_reason, round(elapsed, 3), drops=drops)
+    return CallOutcome(findings, truncated, truncated, finish_reason, round(elapsed, 3), drops=drops,
+                       repair=getattr(reask, "record", None))
 

@@ -9,7 +9,9 @@ into one record per file when the dimension ends.
 A failed call keeps its time, any tokens the error reported and
 ``error``: the exception class, whether it was a timeout and a read
 timeout, and the HTTP status. ``drops`` counts what became of the
-answer's findings (``core/run/call_drops``).
+answer's findings (``core/run/call_drops``). When a snippet repair re-ask
+was made, ``usage`` and ``duration_s`` cover both requests and ``repair``
+says what the re-ask alone took.
 """
 from __future__ import annotations
 
@@ -31,6 +33,20 @@ CALL_ERROR = "error"
 CALL_DEFERRED = "deferred"
 
 
+def _counts(usage: object) -> dict[str, int] | None:
+    """Token counts of a response's usage, or of an error body's (already a mapping)."""
+    return dict(usage) if isinstance(usage, Mapping) else token_counts(usage)
+
+
+def _added(first: dict[str, int] | None, second: dict[str, int] | None) -> dict[str, int] | None:
+    if not second:
+        return first
+    total = dict(first or {})
+    for key, value in second.items():
+        total[key] = total.get(key, 0) + value
+    return total
+
+
 def record_model_call(
     request: ApiAnalysisRequest, config: ApiRunnerConfig, outcome: CallOutcome,
     fatal_exc: FatalProviderError | None = None, *, written: int | None = None,
@@ -49,17 +65,20 @@ def record_model_call(
     else:
         status = CALL_ERROR if outcome.was_lossy else CALL_OK
     files = list(request.source_file_paths)
+    repair = outcome.repair
+    repair_usage = _counts(repair.get("usage")) if repair else None
     append_call(run_dir, dimension, {
         "files": files,
         "status": status,
         "truncated": outcome.truncated,
         "finish_reason": outcome.finish_reason,
         "duration_s": outcome.duration_s,
-        "usage": dict(outcome.usage) if isinstance(outcome.usage, Mapping) else token_counts(outcome.usage),
+        "usage": _added(_counts(outcome.usage), repair_usage),
         "model": config.model,
         "reasoning_effort": config.reasoning_effort,
         "fatal": getattr(fatal_exc, "reason", None),
         "error": dict(outcome.error) if outcome.error else None,
+        "repair": {"duration_s": repair.get("duration_s"), "usage": repair_usage} if repair else None,
         "drops": call_drops(
             outcome.drops, written=written, files=files, findings=outcome.findings,
         ),

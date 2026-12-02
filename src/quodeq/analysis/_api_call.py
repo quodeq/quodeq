@@ -15,8 +15,8 @@ from typing import Any, TYPE_CHECKING
 import httpx
 import openai
 
-from quodeq.analysis.api_call_evidence import failed_call
-from quodeq.analysis._api_response import CallOutcome, finish_call, repair_snippetless
+from quodeq.analysis.api_call_evidence import RepairReask, failed_call
+from quodeq.analysis._api_response import CallOutcome, finish_call
 from quodeq.analysis._api_schema import SYSTEM_PROMPT
 from quodeq.analysis._api_thinking import REASONING_OFF
 from quodeq.analysis._drop_stats import DropStatsCounter
@@ -290,9 +290,9 @@ def call_api(
         finish_reason = getattr(choice, "finish_reason", None)
         text = (choice.message.content or "") if choice else ""
         # Finishing inside the with block keeps the client open for the
-        # snippet repair re-ask finish_call may make through this partial.
+        # snippet repair re-ask finish_call may make through it.
         reask = (
-            functools.partial(repair_snippetless, client, create_kwargs, config.model)
+            RepairReask(client, create_kwargs, config.model)
             if config.repair_enabled else None
         )
         counter = _resolve_drop_counter(config)
