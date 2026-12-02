@@ -21,8 +21,9 @@ import argparse
 import logging
 import math
 import os
+import time
 import uuid
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -41,6 +42,7 @@ from quodeq.data.fs.run_settings_store import record_run_section
 from quodeq.data.fs.server_queue_store import ServerQueueFile, default_queue_dir
 from quodeq.services.model_server_queue import ServerLease, ServerQueueTimeout
 from quodeq.shared.constants import ENV_TRUTHY
+from quodeq.shared import cancellation
 from quodeq.shared.log_sink import LoggerSink
 
 _logger = logging.getLogger(__name__)
@@ -122,9 +124,21 @@ def queued_server_key(provider: str | None) -> str | None:
     return server_key(api_base)
 
 
+def _stop_waiting(config: object) -> Callable[[], bool]:
+    """When a stepped-aside run stops waiting: a cancel, or the run's current deadline passed."""
+
+    def stop() -> bool:
+        deadline_at = getattr(getattr(config, "options", None), "deadline_at", None)
+        out_of_time = isinstance(deadline_at, (int, float)) and time.monotonic() >= deadline_at
+        return cancellation.is_cancelled() or out_of_time
+
+    return stop
+
+
 @contextmanager
 def model_server_turn(
-    args: argparse.Namespace, run_dir: Path, provider: str | None, *, queue_dir: Path | None = None,
+    args: argparse.Namespace, run_dir: Path, provider: str | None, config: object = None, *,
+    queue_dir: Path | None = None,
 ) -> Iterator[QueueStats | None]:
     """Hold the run's turn on the model server for the block (None when the run is not queued).
 
@@ -163,7 +177,7 @@ def model_server_turn(
         raise
     steps_aside = options.queue_class == QueueClass.AUTOMATED and not options.exclusive
     if steps_aside:
-        install_server_gate(ServerTurnGate(lease, log))
+        install_server_gate(ServerTurnGate(lease, log, stop=_stop_waiting(config)))
     try:
         yield stats
     finally:

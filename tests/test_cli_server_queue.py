@@ -148,3 +148,21 @@ def test_bad_options_past_the_argument_check_are_an_evaluation_error(tmp_path, m
     with pytest.raises(q.QueueOptionsError, match="not a queue class"):
         with q.model_server_turn(_args(), tmp_path, "ollama", queue_dir=tmp_path / "q"):
             pass
+
+
+def test_a_stepped_aside_run_stops_waiting_on_cancel_or_deadline(monkeypatch):
+    class _Options:
+        deadline_at = None
+
+    class _Config:
+        options = _Options()
+
+    stop = q._stop_waiting(_Config())
+    monkeypatch.setattr(q.cancellation, "is_cancelled", lambda: False)
+    assert not stop()
+    _Options.deadline_at = 0.0  # long gone on the monotonic clock
+    assert stop()
+    _Options.deadline_at = None
+    monkeypatch.setattr(q.cancellation, "is_cancelled", lambda: True)
+    assert stop()
+    assert q._stop_waiting(None)()  # no config: only the cancel counts

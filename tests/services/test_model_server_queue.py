@@ -168,3 +168,48 @@ def test_failing_polls_in_a_row_give_up():
     with pytest.raises(ServerQueueUnavailable, match="lock budget exhausted"):
         lease.wait_turn(timeout_s=None)
     assert not lease.held
+
+
+def _holding_auto_with_manual_waiting(store, clock):
+    auto = _lease(store, "auto", QueueClass.AUTOMATED, clock=clock)
+    auto.wait_turn(timeout_s=None)
+    store.state = enqueue(store.state, QueueRequest("man", pid=7), "t1")
+    return auto
+
+
+def test_a_stopped_wait_keeps_the_place_and_resume_takes_the_turn_back():
+    store = _MemoryStore()
+    clock = _FakeClock()
+    auto = _holding_auto_with_manual_waiting(store, clock)
+    assert auto.yield_turn(stop=lambda: True) is False
+    assert not auto.held and [e.token for e in store.state.waiting] == ["man", "auto"]
+    assert auto.stats.yield_intervals == []  # the gap is still open
+    store.state = release(try_acquire(store.state, "man", "t"), "man")
+    assert auto.resume(stop=lambda: False) is True
+    assert auto.held and len(auto.stats.yield_intervals) == 1
+
+
+def test_a_run_that_ends_while_aside_records_the_gap():
+    store = _MemoryStore()
+    auto = _holding_auto_with_manual_waiting(store, _FakeClock())
+    assert auto.yield_turn(stop=lambda: True) is False
+    auto.release()
+    assert len(auto.stats.yield_intervals) == 1 and store.state.waiting[0].token == "man"
+
+
+def test_a_line_that_breaks_while_aside_raises_and_leaves_the_line():
+    store = _FlakyStore(failures=0)
+    clock = _FakeClock()
+    auto = _holding_auto_with_manual_waiting(store, clock)
+    clock.events = [lambda: setattr(store, "failures", MAX_FAILED_POLLS + 5)]
+    with pytest.raises(ServerQueueUnavailable):
+        auto.yield_turn(stop=lambda: False)
+    assert not auto.held and auto.stats.outcome == "unavailable"
+    assert len(auto.stats.yield_intervals) == 1
+
+
+def test_a_step_aside_that_cannot_be_written_keeps_the_turn():
+    store = _FlakyStore(failures=0)
+    auto = _holding_auto_with_manual_waiting(store, _FakeClock())
+    store.failures = 1
+    assert auto.yield_turn() is True and auto.held and auto.stats.yield_intervals == []
