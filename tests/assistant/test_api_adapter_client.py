@@ -17,3 +17,14 @@ def test_default_client_retries_twice():
         api_module._default_client(config)
     _args, kwargs = mock_openai.call_args
     assert kwargs["max_retries"] == 2
+
+
+def test_default_client_builds_with_the_sdk_timeout_type():
+    """httpx2 2.17.0, the SDK's transport, rejects an ``httpx.Timeout`` with a
+    TypeError at construction; ``openai.Timeout`` is the type the SDK expects."""
+    import openai
+
+    config = ApiTurnConfig(api_base="http://localhost:11434/v1", api_key=None, model="m", native_tools=True)
+    with api_module._default_client(config) as client:
+        assert isinstance(client.timeout, openai.Timeout)
+        assert client.timeout.read == 500.0

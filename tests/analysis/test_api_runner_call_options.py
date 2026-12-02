@@ -234,3 +234,20 @@ class TestClientFactory:
         assert built and built[0]["max_retries"] == 0
         assert lossy is False
         assert findings == []
+
+    def test_real_client_accepts_the_timeout_call_api_passes(self, api_config):
+        """httpx2 2.17.0, the SDK's transport, rejects an ``httpx.Timeout`` with
+        a TypeError at construction, which failed every call on a fresh install.
+        ``call_api`` must pass the SDK's own ``openai.Timeout``."""
+        import openai
+
+        built = []
+
+        def factory(**kwargs):
+            built.append(kwargs)
+            with openai.OpenAI(**kwargs):  # raises if the SDK refuses the timeout
+                pass
+            return _FactoryFakeClient(**kwargs)
+
+        call_api("prompt", api_config, client_factory=factory)
+        assert isinstance(built[0]["timeout"], openai.Timeout)
