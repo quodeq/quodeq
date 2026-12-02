@@ -26,6 +26,17 @@ The dashboard is one subcommand of the `quodeq` CLI. The rest run headless: scri
 - `--diff-from <ref>` analyze only the files changed since a git ref. Evidence only, no scores: grading part of a codebase would mislead.
 - `--output <dir>` write the run somewhere other than `~/.quodeq/evaluations`.
 
+### Exit codes of quodeq evaluate
+
+The end of the run prints how many files each dimension read, for example `[15 of 50 files, time limit]`, and a coverage line for the whole run.
+
+| Key | Value |
+| --- | --- |
+| 0 | The run finished. A run cut by `--time-limit` exits 0 too: it keeps the findings of the files it read, and the next run carries on with the rest. |
+| 1 | The run could not start or failed. |
+| 2 | The command line was not valid. |
+| 4 | A dimension stopped after files failed in a row (the model kept failing). The report is written, but covers only the files read before that. |
+
 ### Without the dashboard
 
 A headless run takes its provider and model from the environment when they are set there, otherwise from what Settings saved.

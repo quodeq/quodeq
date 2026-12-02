@@ -27,6 +27,7 @@ from quodeq.services._job_model import (
 )
 from quodeq.services._job_watchdog import run_status_exit_reason, watchdog_should_kill
 from quodeq.core.observability import LogSink
+from quodeq.core.run.exit_code import RunExitCode
 from quodeq.core.run.exit_reason import DEADLINE_EXIT_REASONS, ExitReason
 from quodeq.core.run.job_status import JobStatus
 from quodeq.core.stream.events import COPILOT_MCP_POLICY_REASON
@@ -224,7 +225,9 @@ class JobMonitorMixin:
             job.exit_code = exit_code
             job.exit_reason = exit_reason
             job.ended_at = utc_now_iso()
-            if exit_code == 0:
+            # A run stopped by failures in a row still finished and wrote its
+            # partial report; status.json carries the reason for the UI.
+            if exit_code in (RunExitCode.OK, RunExitCode.STOPPED_BY_FAILURES):
                 job.status = JobStatus.DONE
             elif exit_reason in DEADLINE_EXIT_REASONS:
                 job.status = JobStatus.CANCELLED

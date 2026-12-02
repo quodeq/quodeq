@@ -263,3 +263,18 @@ class TestExitReasonSerialization:
         job = _running_job()
         job.exit_reason = "deadline"
         assert _job_from_json(_job_to_json(job)).exit_reason == "deadline"
+
+
+def test_a_run_stopped_by_failures_is_a_finished_job():
+    """``quodeq evaluate`` exits 4 when a dimension stopped after failures in a
+    row; the run still wrote its partial report, so the dashboard keeps it as done."""
+    store = InMemoryJobStore()
+    mgr = JobManager(job_store=store)
+    job = _running_job()
+    store.put(job)
+    proc = _ExitsWith(4)
+    mgr._processes["j1"] = proc
+
+    mgr._monitor_process("j1", proc)
+
+    assert (job.status, job.exit_code) == (JobStatus.DONE, 4)

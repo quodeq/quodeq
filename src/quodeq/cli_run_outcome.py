@@ -1,4 +1,5 @@
-"""What the CLI says about a finished run: its coverage, per dimension and in all.
+"""What the CLI says about a finished run: its coverage, per dimension and in
+all, and the exit code it returns (see core/run/exit_code.py).
 
 The dimension lines read each report; the run line is printed after the run
 lifecycle has closed, when status.json holds the terminal state, the exit
@@ -9,7 +10,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from quodeq.core.run.coverage import Coverage, format_coverage
+from quodeq.core.run.exit_code import RunExitCode, run_exit_code
+from quodeq.data.fs.dimensions_state_store import read_dimensions
 from quodeq.data.fs.run_status_store import read_status
+from quodeq.shared.logging import log_error
 
 
 def report_coverage(report: dict) -> str | None:
@@ -41,8 +45,22 @@ def run_coverage_line(run_dir: Path) -> str | None:
     return f"Coverage: {format_coverage(coverage, status.get('exit_reason'), unit='file analyses')}"
 
 
-def print_run_coverage(run_dir: Path) -> None:
-    """Print the run's coverage line when status.json records one."""
+def finish_run(run_dir: Path, pipeline_code: int) -> int:
+    """Print the run's coverage line and return the process exit code.
+
+    A run that finished with a dimension stopped by failures in a row
+    returns ``RunExitCode.STOPPED_BY_FAILURES`` with a line saying so; a run
+    cut by the time limit still returns 0.
+    """
     line = run_coverage_line(run_dir)
     if line is not None:
         print(line)
+    status = read_status(run_dir) or {}
+    dimensions = read_dimensions(run_dir).get("dimensions") or {}
+    code = run_exit_code(pipeline_code, status.get("exit_reason"), dimensions)
+    if code == RunExitCode.STOPPED_BY_FAILURES:
+        log_error(
+            f"Run incomplete: a dimension stopped after files failed in a row (exit code {code}). "
+            "The report covers only the files read before that."
+        )
+    return code

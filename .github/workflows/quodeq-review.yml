@@ -139,14 +139,22 @@ jobs:
           HEART=$!
           trap 'kill $HEART 2>/dev/null || true' EXIT
 
+          # Exit code 4: a dimension stopped after files failed in a row. The
+          # findings it reached are still on disk, so post them and upload the
+          # run first; the last step fails the job.
+          CODE=0
           uv run quodeq evaluate . \
             --diff-from "$BASE_REF" \
             --dimensions "$DIMS" \
             --pool-budget "$POOL_BUDGET" \
             --max-duration 120 \
             --n-subagents "${N_SUBAGENTS:-3}" \
-            --output "$PR_EVAL_DIR"
+            --output "$PR_EVAL_DIR" || CODE=$?
           echo "duration=$(( $(date +%s) - START ))" >> "$GITHUB_OUTPUT"
+          echo "exit_code=$CODE" >> "$GITHUB_OUTPUT"
+          if [[ "$CODE" -ne 0 && "$CODE" -ne 4 ]]; then
+            exit "$CODE"
+          fi
 
       - name: Locate this runs evaluation output
         id: eval_dir
@@ -188,3 +196,9 @@ jobs:
           name: quodeq-review-${{ github.sha }}
           path: ${{ steps.eval_dir.outputs.path }}
           retention-days: 14
+
+      - name: Fail when the run stopped after failures
+        if: steps.eval.outputs.exit_code == '4'
+        run: |
+          echo "::error::quodeq evaluate exited 4: a dimension stopped after files failed in a row, so the review covers only part of the changed files."
+          exit 4

@@ -45,7 +45,7 @@ steps:
 
 `fetch-depth: 0` matters: without the base branch in the clone, `--diff-from` has nothing to compare against. Any provider works here; set `AI_PROVIDER`, `AI_MODEL` and its key the same way. `quodeq ci report` also takes `--baseline-dir`, a previous evaluation, to mark which findings are new and which were already there, plus `--duration` and `--artifact-url` to show how long the run took and where its files can be downloaded.
 
-`quodeq ci report` exits with 1 only when it cannot post: no token, no evaluation directory, or a GitHub API error. Findings never fail the build on their own. The repository's own workflow, `.github/workflows/quodeq-review.yml`, is a complete example with a time budget and a self-hosted local model.
+`quodeq ci report` exits with 1 only when it cannot post: no token, no evaluation directory, or a GitHub API error. Findings never fail the build on their own. `quodeq evaluate` exits with 4 when a dimension stopped after files failed in a row: the findings it reached are on disk, so to still post them, run the report step after the evaluation even then and fail the job at the end (see *Exit codes of quodeq evaluate* in *Command Line*). The repository's own workflow, `.github/workflows/quodeq-review.yml`, is a complete example with a time budget and a self-hosted local model.
 
 ### Upload to code scanning
 
