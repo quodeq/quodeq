@@ -76,6 +76,35 @@ describe('RunLogPage', () => {
     expect(screen.getByRole('button', { name: /high effort/ })).toBeInTheDocument();
   });
 
+  it('two filters combine: only runs that pass both stay', async () => {
+    const settings = (effort, temperature) => ({ provider: 'ollama', models: ['qwen'], effort, temperature, temperatureDefault: false });
+    const runs = [
+      { ...RUNS[0], settings: settings('low', 0.1) },
+      { ...RUNS[1], runId: 'b', model: 'qwen', settings: settings('low', 0.7) },
+      { ...RUNS[1], runId: 'c', jobId: 'ext-c', model: 'qwen', settings: settings('high', 0.1) },
+    ];
+    renderPage({ initialRunId: 'a' }, runs);
+    fireEvent.click(await screen.findByRole('button', { name: 'filter by effort' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /low effort/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'filter by temperature' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /^0\.1/ }));
+    expect(await screen.findByText('1 of 3 runs')).toBeInTheDocument();
+  });
+
+  it('a run with no settings record drops out while a settings filter is on', async () => {
+    const settings = (effort) => ({ provider: 'ollama', models: ['qwen'], effort, temperature: 0.1, temperatureDefault: true });
+    const runs = [
+      { ...RUNS[0], settings: settings('low') },
+      { ...RUNS[1], runId: 'b', model: 'qwen', settings: settings('high') },
+      { ...RUNS[1], runId: 'old', jobId: 'ext-old', model: 'qwen' },
+    ];
+    renderPage({ initialRunId: 'a' }, runs);
+    fireEvent.click(await screen.findByRole('button', { name: 'filter by effort' }));
+    expect(screen.getAllByRole('menuitemradio').map((el) => el.textContent)).toEqual(['✓ all2', 'low effort1', 'high effort1']);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /low effort/ }));
+    expect(await screen.findByText('1 of 3 runs')).toBeInTheDocument();
+  });
+
   it('arrows with a modifier held, or inside a dialog, do not move the selection', async () => {
     const cb = renderPage();
     await screen.findByText(/vs /);
