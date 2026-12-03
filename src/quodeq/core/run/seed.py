@@ -19,6 +19,9 @@ SEED_MIN = 0
 # local server takes as a fixed one is 2**32 - 2. Ollama takes any int.
 SEED_MAX = 2**32 - 2
 SEED_PROVIDERS = LOCAL_SERVER_PROVIDERS
+# Longer digit strings are out of range anyway; checked before int(), which
+# refuses strings of more than 4300 digits with an error of its own.
+_SEED_MAX_DIGITS = len(str(SEED_MAX))
 
 
 def takes_seed(provider: str | None) -> bool:
@@ -31,11 +34,14 @@ def parse_seed(raw: str) -> int | None:
 
     Plain digits only: no sign, underscore, decimal point or exponent, which
     int() would otherwise accept ("+1", "1_0") or reject only sometimes.
+    Leading zeros are fine; the digits after them are never longer than
+    the largest seed's.
     """
     text = raw.strip()
-    if not (text.isascii() and text.isdigit()):
+    digits = text.lstrip("0") or "0"
+    if not (text.isascii() and text.isdigit()) or len(digits) > _SEED_MAX_DIGITS:
         return None
-    value = int(text)
+    value = int(digits)
     return value if SEED_MIN <= value <= SEED_MAX else None
 
 

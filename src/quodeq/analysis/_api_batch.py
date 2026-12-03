@@ -37,7 +37,7 @@ from quodeq.analysis._api_standards_text import (
 from quodeq.analysis._config import AnalysisConfig
 from quodeq.analysis.api_prompt_assembly import ProjectBrief, assemble_api_prompt
 from quodeq.config.analysis_env import (
-    DEFAULT_TEMPERATURE, ai_seed, ai_temperature, api_read_timeout_override, context_size_override,
+    DEFAULT_TEMPERATURE, ai_seed, ai_seed_error, ai_temperature, ai_temperature_error, api_read_timeout_override, context_size_override,
     finding_repair_disabled, max_output_tokens_override,
 )
 from quodeq.context.trust_model import TrustModel, resolve_trust_model
@@ -166,6 +166,7 @@ def build_batch_api_config(
     """
     from quodeq.analysis._api_runner import ApiRunnerConfig  # noqa: PLC0415
 
+    _refuse_unusable_sampling(cfg, env)
     temperature = ai_temperature(env)
     max_subagents = getattr(getattr(cfg.run_config, "options", None), "max_subagents", 1)
     context_size = cfg.context_size if cfg.context_size > 0 else (context_size_override(env) or 0)
@@ -181,6 +182,20 @@ def build_batch_api_config(
         run_config=cfg.run_config,
         drop_counter=cfg.drop_counter,
     )
+
+
+def _refuse_unusable_sampling(cfg: AnalysisConfig, env: Mapping[str, str]) -> None:
+    """Raise ValueError when AI_TEMPERATURE or AI_SEED is set but the run's
+    provider takes none, or the value is not one.
+
+    ``quodeq evaluate`` refuses both before the run starts; this holds for
+    every other way into the analysis, so a cloud API call never goes out
+    with a seed or temperature its provider was never meant to get.
+    """
+    provider_env = {**env, "AI_CMD": cfg.ai_cmd} if cfg.ai_cmd else env
+    refused = ai_temperature_error(provider_env) or ai_seed_error(provider_env)
+    if refused is not None:
+        raise ValueError(refused)
 
 
 def _requeue_in_halves(batch: list[Path], queue: deque[list[Path]]) -> None:

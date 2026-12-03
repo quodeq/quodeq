@@ -80,7 +80,7 @@ class TestSeedGuard:
     instead of the run quietly going out without a seed."""
 
     @pytest.mark.parametrize(("provider", "raw"), [
-        ("ollama", "lucky"), ("ollama", "-1"), ("ollama", "1.5"), ("ollama", "4294967295"),
+        ("ollama", "lucky"), ("ollama", "-1"), ("ollama", "1.5"), ("ollama", "4294967295"), ("ollama", "9" * 5000),
         ("claude", "42"), ("openrouter", "42"),
     ])
     def test_invalid_seed_exits_before_the_run(self, provider, raw, monkeypatch, capsys):
