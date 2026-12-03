@@ -37,7 +37,7 @@ from quodeq.analysis._api_standards_text import (
 from quodeq.analysis._config import AnalysisConfig
 from quodeq.analysis.api_prompt_assembly import ProjectBrief, assemble_api_prompt
 from quodeq.config.analysis_env import (
-    DEFAULT_TEMPERATURE, ai_temperature, api_read_timeout_override, context_size_override,
+    DEFAULT_TEMPERATURE, ai_seed, ai_temperature, api_read_timeout_override, context_size_override,
     finding_repair_disabled, max_output_tokens_override,
 )
 from quodeq.context.trust_model import TrustModel, resolve_trust_model
@@ -162,7 +162,7 @@ def build_batch_api_config(
     (``run_analysis``'s resolved environment), so the per-call code in
     ``_api_call`` never reads the environment. QUODEQ_CONTEXT_SIZE only
     applies when the run did not configure a context size. AI_TEMPERATURE is
-    the run's temperature, set from the evaluate request.
+    the run's temperature, set from the evaluate request; AI_SEED its seed.
     """
     from quodeq.analysis._api_runner import ApiRunnerConfig  # noqa: PLC0415
 
@@ -173,6 +173,7 @@ def build_batch_api_config(
         model=model, api_base=api_base, api_key=api_key,
         context_size=context_size, n_subagents=max(1, max_subagents),
         temperature=DEFAULT_TEMPERATURE if temperature is None else temperature,
+        seed=ai_seed(env),
         max_tokens_override=max_output_tokens_override(env),
         read_timeout_s=api_read_timeout_override(env),
         reasoning_effort=reasoning_level(cfg.ai_effort),

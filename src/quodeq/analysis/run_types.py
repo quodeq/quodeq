@@ -80,6 +80,8 @@ class AnalysisOptions:
     # AI_TEMPERATURE, resolved by the CLI: part of the cache key. None is the
     # default temperature.
     ai_temperature: float | None = None
+    # AI_SEED, resolved by the CLI: part of the cache key. None sends no seed.
+    ai_seed: int | None = None
     cache_root: Path | None = None
     # Consecutive `file_done: error` markers that trip the dim-runner's
     # circuit breaker. 0 disables. The CLI resolves the QUODEQ_FAILURE_STREAK

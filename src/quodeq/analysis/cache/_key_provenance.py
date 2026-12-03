@@ -117,18 +117,20 @@ def hash_prompts_combined(prompts_dir: Path | None) -> str:
 def model_id_from(config: RunConfig) -> str:
     """Pick the most specific model identifier available.
 
-    A set effort and a temperature other than the default are part of the
-    identifier: the same model at another effort or temperature finds
-    different things, so its cached results must not be reused. The default
-    temperature adds nothing, so keys from before it could be set still match.
+    A set effort, a temperature other than the default and a set seed are
+    part of the identifier: the same model at another effort, temperature or
+    seed answers differently, so its cached results must not be reused. The
+    default temperature and no seed add nothing, so keys from before either
+    could be set still match.
     """
     opts = config.options
     model = opts.subagent_model or opts.ai_model or "unknown"
     model_id = f"{model}@{opts.ai_effort}" if opts.ai_effort else model
     temperature = getattr(opts, "ai_temperature", None)
-    if temperature is None or temperature == DEFAULT_TEMPERATURE:
-        return model_id
-    return f"{model_id} temp={temperature_text(temperature)}"
+    if temperature is not None and temperature != DEFAULT_TEMPERATURE:
+        model_id = f"{model_id} temp={temperature_text(temperature)}"
+    seed = getattr(opts, "ai_seed", None)
+    return model_id if seed is None else f"{model_id} seed={seed}"
 
 
 def content_hash_for(

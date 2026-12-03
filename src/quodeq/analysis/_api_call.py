@@ -59,6 +59,7 @@ class ApiRunnerConfig:
     api_base: str
     api_key: str = ""
     temperature: float = 0.1
+    seed: int | None = None  # AI_SEED: the ``seed`` every call of the run sends; None sends none
     max_tokens: int | None = None
     context_size: int = 0
     n_subagents: int = 1
@@ -186,6 +187,7 @@ def _build_create_kwargs(prompt: str, config: ApiRunnerConfig) -> tuple[dict, bo
             {"role": "user", "content": prompt},
         ],
         temperature=config.temperature,
+        **({} if config.seed is None else {"seed": config.seed}),  # one seed for the whole run
     )
     if is_openai:
         # Cloud OpenAI honours JSON-mode; local providers ignore/reject it.
@@ -291,10 +293,7 @@ def call_api(
         text = (choice.message.content or "") if choice else ""
         # Finishing inside the with block keeps the client open for the
         # snippet repair re-ask finish_call may make through it.
-        reask = (
-            RepairReask(client, create_kwargs, config.model)
-            if config.repair_enabled else None
-        )
+        reask = RepairReask(client, create_kwargs, config.model) if config.repair_enabled else None
         counter = _resolve_drop_counter(config)
         return finish_call(config.model, finish_reason, text, start, reask=reask, counter=counter)._replace(
             usage=getattr(response, "usage", None), cut=cut_answer(choice, finish_reason))

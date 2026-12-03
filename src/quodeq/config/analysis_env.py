@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from quodeq.core.run import seed as _seed
 from quodeq.core.run import temperature as _temperature
 from quodeq.shared import env_int
 from quodeq.shared.constants import ENV_TRUTHY
@@ -117,6 +118,44 @@ def ai_temperature_error(env: Mapping[str, str] | None = None) -> str | None:
             f"model servers do ({_temperature.providers_text()}). Unset it for this provider."
         )
     return None if _temperature.parse_temperature(raw) is not None else _not_a_temperature(raw)
+
+
+def ai_seed(env: Mapping[str, str] | None = None) -> int | None:
+    """Return the run's AI_SEED, or None when it is unset or blank.
+
+    None sends no seed, exactly as before seeds could be set. A set value
+    that is not a seed raises ValueError: a run must never quietly go out
+    without the seed the operator set. The CLI checks first
+    (``ai_seed_error``) and exits with a usage error. The rules are
+    ``core.run.seed``.
+    """
+    raw = resolve_env(env).get("AI_SEED", "").strip()
+    if not raw:
+        return None
+    value = _seed.parse_seed(raw)
+    if value is None:
+        raise ValueError(_not_a_seed(raw))
+    return value
+
+
+def _not_a_seed(raw: str) -> str:
+    return f"AI_SEED={raw!r} is not a seed. Set {_seed.range_text()}, or unset it to send no seed."
+
+
+def ai_seed_error(env: Mapping[str, str] | None = None) -> str | None:
+    """Why the AI_SEED that is set cannot be used by the run's provider,
+    or None when it is unset, blank or valid for it."""
+    environ = resolve_env(env)
+    raw = environ.get("AI_SEED", "").strip()
+    if not raw:
+        return None
+    provider = get_ai_cmd(dict(environ))
+    if not _seed.takes_seed(provider):
+        return (
+            f"AI_SEED is set, but {provider} takes no seed. Only the local "
+            f"model servers do ({_seed.providers_text()}). Unset it for this provider."
+        )
+    return None if _seed.parse_seed(raw) is not None else _not_a_seed(raw)
 
 
 DEFAULT_MAX_TURNS_DEFAULT = 200
