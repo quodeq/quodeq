@@ -126,3 +126,68 @@ describe('OllamaTab effort', () => {
     await waitFor(() => expect(update).toHaveBeenCalledWith('effort', ''));
   });
 });
+
+describe('OllamaTab temperature', () => {
+  function renderTab(temperature = '', update = vi.fn()) {
+    fakeApi.getOllamaModels.mockResolvedValue([{ name: 'qwen3' }]);
+    const Wrapper = makeWrapper();
+    render(
+      <Wrapper>
+        <OllamaTab state={{ model: 'qwen3', subagents: '4', temperature }} update={update} providerConfig={{}} />
+      </Wrapper>,
+    );
+    return update;
+  }
+
+  it('shows the default as the placeholder and says empty keeps it', () => {
+    renderTab();
+    expect(screen.getByLabelText('Temperature')).toHaveAttribute('placeholder', '0.1');
+    expect(screen.getByText(/Leave it empty for the default, 0\.1\./)).toBeInTheDocument();
+  });
+
+  it('stores the temperature typed when the field is left', () => {
+    const update = renderTab();
+    const input = screen.getByLabelText('Temperature');
+    fireEvent.change(input, { target: { value: '0.7' } });
+    expect(update).not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    expect(update).toHaveBeenCalledWith('temperature', '0.7');
+  });
+
+  it.each(['5', '-1', 'warm', '1e0'])('never saves %s: an inline error keeps the saved value', (typed) => {
+    const update = renderTab('0.7');
+    const input = screen.getByLabelText('Temperature');
+    fireEvent.change(input, { target: { value: typed } });
+    fireEvent.blur(input);
+    expect(update).not.toHaveBeenCalled();
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Type a number from 0 to 2, such as 0.7. Still using 0.7.');
+  });
+
+  it('names the default in the error when nothing is saved', () => {
+    renderTab();
+    const input = screen.getByLabelText('Temperature');
+    fireEvent.change(input, { target: { value: '9' } });
+    fireEvent.blur(input);
+    expect(screen.getByRole('alert')).toHaveTextContent('Still using the default, 0.1.');
+  });
+
+  it('reads a decimal comma as a point, visibly, before saving', () => {
+    const update = renderTab();
+    const input = screen.getByLabelText('Temperature');
+    fireEvent.change(input, { target: { value: '0,5' } });
+    fireEvent.blur(input);
+    expect(input).toHaveValue('0.5');
+    expect(update).toHaveBeenCalledWith('temperature', '0.5');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('clearing the field goes back to the default', () => {
+    const update = renderTab('0.5');
+    const input = screen.getByLabelText('Temperature');
+    expect(input).toHaveValue('0.5');
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.blur(input);
+    expect(update).toHaveBeenCalledWith('temperature', '');
+  });
+});
