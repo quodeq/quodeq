@@ -5,12 +5,11 @@
  */
 import { t } from '../../../strings/index.js';
 import { tSlots } from '../../../strings/rich.jsx';
-import { scoreColorClass } from '../../../utils/formatters.js';
 import { scoreToGradeLabel } from '../../../utils/gradeThresholds.js';
 import { DUEL_SIGNAL, duelSignal } from '../compareDuelAnalysis.js';
 import { DUEL_SIDE } from '../duelTrendGeometry.js';
-import { gapClass, score1, signed1 } from './compareDuelShared.jsx';
-import { partialScoreClass, partialDimensionsTitle } from '../../../models/runCompleteness.js';
+import { gapClass, signed1 } from './compareDuelShared.jsx';
+import { ProjectScore } from './LauncherScore.jsx';
 
 const SIGNAL_KEY = Object.freeze({
   [DUEL_SIGNAL.CLEAR]: 'compare.duelSignalClear',
@@ -63,12 +62,7 @@ function Score({ row, side }) {
   return (
     <div className={`compare-duel-verdict__side compare-duel-verdict__side--${side}`}>
       <span className={`compare-duel-verdict__sideName compare-duel__name--${side}`}>{row.name}</span>
-      <span
-        className={`compare-duel-verdict__score ${scoreColorClass(row.score)}${partialScoreClass(row.partialDims)}`}
-        title={partialDimensionsTitle(row.partialDims) ?? undefined}
-      >
-        {score1(row.score)}
-      </span>
+      <ProjectScore className="compare-duel-verdict__score" score={row.score} partialDims={row.partialDims} />
       <span className="compare-duel-verdict__tier">{scoreToGradeLabel(row.score) || t('compare.noRuns')}</span>
     </div>
   );

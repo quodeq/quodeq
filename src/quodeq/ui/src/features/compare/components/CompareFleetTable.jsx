@@ -13,15 +13,15 @@ import { useState } from 'react';
 import { t } from '../../../strings/index.js';
 import { pluralKey } from '../../../utils/plural.js';
 import { relativeTime } from '../../../components/LastFetchedLine.jsx';
-import { scoreColorClass, scoreGradeColorVar } from '../../../utils/formatters.js';
+import { scoreGradeColorVar } from '../../../utils/formatters.js';
 import ComparePanel from './ComparePanel.jsx';
 import CompareDeltaBadge from './CompareDeltaBadge.jsx';
 import CompareSortButton from './CompareSortButton.jsx';
 import { FLEET_SORT, sortFleet } from '../compareFleetOverview.js';
 import { exposureOf } from '../compareDuelAnalysis.js';
 import { scoreAxisFor } from '../compareDuelTable.js';
-import { nf, score1 } from '../compareFormatters.js';
-import { partialDimensionsTitle, partialScoreClass } from '../../../models/runCompleteness.js';
+import { nf } from '../compareFormatters.js';
+import { ProjectScore } from './LauncherScore.jsx';
 
 const NONE = '·';
 // Coverage under this share of files reads as a caution.
@@ -90,12 +90,7 @@ function Row({ row, rank, axis, fleetScore, hasCoverage, showLastScan, hover, se
       <span className="compare-fleettable__rank">{rank}</span>
       <Name row={row} onOpenProject={onOpenProject} />
       <ScoreDot score={row.score} axis={axis} fleetScore={fleetScore} />
-      <span
-        className={`compare-fleettable__num compare-fleettable__score ${scoreColorClass(row.score)}${partialScoreClass(row.partialDims)}`}
-        title={partialDimensionsTitle(row.partialDims) ?? undefined}
-      >
-        {score1(row.score)}
-      </span>
+      <ProjectScore className="compare-fleettable__num compare-fleettable__score" score={row.score} partialDims={row.partialDims} />
       <span className="compare-fleettable__num" title={row.delta == null ? t('compare.noRuns30d') : undefined}>
         {row.delta == null ? NONE : <CompareDeltaBadge delta={row.delta} />}
       </span>
