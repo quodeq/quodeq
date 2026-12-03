@@ -62,13 +62,12 @@ function incompleteText(selectedRun) {
 
 /**
  * Model, effort and temperature from the run's settings record (the
- * dashboard's, else the run log's); a run without one shows the run log's
- * model alone, as before.
+ * dashboard's, else the run log's). The run log's model stands in whenever
+ * the record names none, and alone for a run without a record.
  */
 function settingsParts(run, selectedRun) {
   const recorded = runSettings(selectedRun) ? selectedRun : run;
-  const parts = runSettingsParts(recorded);
-  return parts.length ? parts : [run?.model];
+  return runSettingsParts(recorded, run?.model || null);
 }
 
 /**

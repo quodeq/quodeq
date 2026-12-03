@@ -2,13 +2,16 @@
  * What the UI says about the settings a run was made with: its model(s),
  * effort and temperature. A run that recorded them carries `settings`
  * (core/run/settings_summary.py): `provider`, `models` (every model it
- * called), `effort` (the level asked for, null for the default), and, for
- * a local model server, `temperature` and `temperatureDefault`. A run
+ * called), `effort` (the level the calls went out with, null for the
+ * default) or `efforts` when dimensions sent different levels, and, for a
+ * local model server, `temperature` and `temperatureDefault`, or
+ * `temperatures` when dimensions sent different ones. A run
  * without a record carries none, so everything here returns null for it
  * and adds nothing to the page.
  */
 import { t } from '../strings/index.js';
 import { effortSummary } from '../features/settings/effortLabels.js';
+import { formatTemperature } from '../features/settings/temperature.js';
 
 /** The run's recorded settings, or null. */
 export function runSettings(run) {
@@ -31,21 +34,36 @@ export function settingsModelText(run) {
   return models.length ? models.join(t('run.settingsModelJoin')) : null;
 }
 
-/** "low effort", "thinking off", or "default effort"; null without a record. */
+const listOf = (values) => (Array.isArray(values) && values.length > 1 ? values : null);
+
+/**
+ * "low effort", "thinking off", "default effort", or "effort varies: low,
+ * high" when the dimensions sent different levels; null without a record.
+ */
 export function settingsEffortText(run) {
   const s = runSettings(run);
   if (!s) return null;
+  const several = listOf(s.efforts);
+  if (several) {
+    return t('run.settingsEffortsSeveral', { list: several.map((l) => effortSummary(l, 'run.settingsEffortLevel')).join(t('run.settingsListJoin')) });
+  }
   return s.effort ? effortSummary(s.effort, 'evaluate.modelEffortNamed') : t('evaluate.modelDefaultEffort');
 }
 
-/** The temperature as plain text ("0.3"); null when the provider takes none. */
+/** The temperature as Settings writes it ("0.3"); null when the provider takes none or dimensions differ. */
 export function settingsTemperatureValue(run) {
-  const value = runSettings(run)?.temperature;
-  return Number.isFinite(value) ? String(value) : null;
+  return formatTemperature(runSettings(run)?.temperature);
 }
 
-/** "temperature 0.3", or "temperature 0.1, default"; null when the provider takes none. */
+/**
+ * "temperature 0.3", "temperature 0.1, default", or "temperature varies:
+ * 0.3, 0.7" when the dimensions sent different ones; null when the provider takes none.
+ */
 export function settingsTemperatureText(run) {
+  const several = listOf(runSettings(run)?.temperatures);
+  if (several) {
+    return t('run.settingsTemperaturesSeveral', { list: several.map(formatTemperature).filter(Boolean).join(t('run.settingsListJoin')) });
+  }
   const value = settingsTemperatureValue(run);
   if (value === null) return null;
   return runSettings(run).temperatureDefault
@@ -53,7 +71,11 @@ export function settingsTemperatureText(run) {
     : t('run.settingsTemperature', { value });
 }
 
-/** The parts a page lists, in order: model, effort, temperature, leaving out what the run did not record. */
-export function runSettingsParts(run) {
-  return [settingsModelText(run), settingsEffortText(run), settingsTemperatureText(run)].filter(Boolean);
+/**
+ * The parts a page lists, in order: model, effort, temperature, leaving out
+ * what the run did not record. *fallbackModel* (the run log's model) stands
+ * in when the record names none, as for a CLI run on its provider's default model.
+ */
+export function runSettingsParts(run, fallbackModel = null) {
+  return [settingsModelText(run) || fallbackModel, settingsEffortText(run), settingsTemperatureText(run)].filter(Boolean);
 }
