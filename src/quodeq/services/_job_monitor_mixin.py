@@ -30,11 +30,12 @@ from quodeq.core.observability import LogSink
 from quodeq.core.run.exit_code import RunExitCode
 from quodeq.core.run.exit_reason import DEADLINE_EXIT_REASONS, ExitReason
 from quodeq.core.run.job_status import JobStatus
+from quodeq.core.run.queue_wait import queue_wait_from_dict
 from quodeq.core.stream.events import COPILOT_MCP_POLICY_REASON
 from quodeq.shared.run_log import RunLogWriter
 from quodeq.shared.constants import (
     CC_MARKER_KEY, CC_PHASE_ANALYZING, CC_PHASE_ANALYZING_START, CC_PHASE_DEADLINE_EXTENDED,
-    CC_PHASE_REPORT_PATH, CC_PHASE_SCORING, CC_PHASE_SETUP,
+    CC_PHASE_QUEUE_WAIT, CC_PHASE_REPORT_PATH, CC_PHASE_SCORING, CC_PHASE_SETUP,
 )
 
 
@@ -76,6 +77,8 @@ class JobMonitorMixin:
             # deadline forward; the watchdog must follow or it kills a
             # healthy run at the original deadline.
             job.deadline_at = marker.get("deadline_at")
+        elif phase == CC_PHASE_QUEUE_WAIT:
+            job.queue_wait = queue_wait_from_dict(marker.get("wait"))  # null: it holds the server
         elif phase == CC_PHASE_REPORT_PATH:
             project = marker.get("project")
             run_id = marker.get("runId")
