@@ -21,6 +21,16 @@ describe('RunList run settings', () => {
     expect(screen.getByText('default effort · temp 0.1 · 2 models')).toHaveAttribute('title', expect.stringMatching(/^qwen3:8b \+ gemma4:26b · /));
   });
 
+  it('a run whose dimensions sent different temperatures lists them, never one', () => {
+    list([{ ...base, runId: 't', settings: { ...settings, temperature: undefined, temperatures: [0.3, 0.7] } }]);
+    expect(screen.getByText('low effort · temp 0.3/0.7 · qwen3:8b')).toHaveAttribute('title', 'qwen3:8b · low effort · temperature varies: 0.3, 0.7');
+  });
+
+  it('a record that names no model keeps the run log\'s model', () => {
+    list([{ ...base, runId: 'c', model: 'opus', settings: { provider: 'claude', models: [], effort: null } }]);
+    expect(screen.getByText('default effort · opus')).toBeInTheDocument();
+  });
+
   it('a run with no record shows no settings line', () => {
     const { container } = list([{ ...base, runId: 'o', model: 'qwen' }]);
     expect(container.querySelector('.rl-row__settings')).toBeNull();

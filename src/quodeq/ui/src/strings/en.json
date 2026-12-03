@@ -945,6 +945,7 @@
   "history.filterOrigin": "origin",
   "history.filterModel": "model",
   "history.rowTemperature": "temp {value}",
+  "history.rowTemperatureJoin": "/",
   "history.filterAll": "all",
   "history.filterHint": "filter by {label}",
   "history.filterButton": "{label}: {value}",
