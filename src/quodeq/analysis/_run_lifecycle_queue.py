@@ -9,7 +9,7 @@ from collections.abc import Callable
 
 from quodeq.analysis._run_lifecycle_support import StatusWriter
 from quodeq.core.run.queue_wait import QueueWait
-from quodeq.core.run.state import RunState
+from quodeq.core.run.state import TERMINAL_STATES, RunState
 
 
 class QueueWaitMixin:
@@ -20,6 +20,12 @@ class QueueWaitMixin:
     _write: Callable[[RunState], None]
 
     def set_queue_wait(self, wait: QueueWait | None) -> None:
-        """Publish where the run waits for the model server (None: it holds it now)."""
+        """Publish where the run waits for the model server (None: it holds it now).
+
+        Never on a run that has ended: a cancel while waiting has already
+        written the terminal status (and its exit reason), and the lease
+        clears the wait as it leaves the line, after that write.
+        """
         self._status.queue_wait = wait
-        self._write(self._current_state)
+        if self._current_state not in TERMINAL_STATES:
+            self._write(self._current_state)

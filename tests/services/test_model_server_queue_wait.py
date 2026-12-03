@@ -70,3 +70,13 @@ def test_a_failure_to_show_never_stops_the_wait():
     lease = _lease(store, "me", [], clock=clock, on_wait=broken)
     lease.wait_turn(timeout_s=None)
     assert lease.held
+
+
+def test_a_yield_check_with_no_manual_run_waiting_shows_nothing():
+    store = _MemoryStore()
+    shown: list = []
+    auto = _lease(store, "auto", shown, QueueClass.AUTOMATED)
+    auto.wait_turn(timeout_s=None)
+    store.state = enqueue(store.state, QueueRequest("later", pid=8, queue_class=QueueClass.AUTOMATED), "t1")
+    assert auto.should_yield() is False
+    assert shown == [] and auto.held

@@ -16,6 +16,7 @@ and re-exported here.
 from __future__ import annotations
 
 import signal
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -86,31 +87,41 @@ class StatusWriter:
         self.coverage: Coverage | None = None
         self.queue_wait: QueueWait | None = None
         self._write_status = write_status
+        # Build and write under one lock: the pool thread that steps aside
+        # clears queue_wait while the main thread may write a phase or a
+        # deadline, and a payload built before the clear must not land after
+        # it. Reentrant, because the signal handler writes on the main thread.
+        self._lock = threading.RLock()
+        self._ended = False  # a terminal state is on disk: nothing may write the run back to running
 
     def write(
         self, state: RunState, *, exit_reason: str | None = None, incomplete_reason: str | None = None,
     ) -> None:
-        status = RunStatus(
-            state=state,
-            job_id=self.job_id,
-            started_at=self.started_at,
-            dimensions=self.dimensions,
-            phase=self.phase,
-            current_dimension=self.current_dimension,
-            exit_reason=exit_reason,
-            deadline_at=self.deadline_at,
-            ai_provider=self.ai_provider,
-            ai_model=self.ai_model,
-            time_limit_s=self.time_limit_s,
-            commit_sha=self.commit_sha,
-            commit_dirty=self.commit_dirty,
-            origin=self.origin,
-            grade_algo_version=GRADE_ALGO_VERSION,
-            coverage=self.coverage,
-            incomplete_reason=incomplete_reason,
-            queue_wait=self.queue_wait,
-        )
-        self._write_status(self.run_dir, status)
+        with self._lock:
+            if self._ended and state not in TERMINAL_STATES:
+                return
+            self._ended = state in TERMINAL_STATES
+            status = RunStatus(
+                state=state,
+                job_id=self.job_id,
+                started_at=self.started_at,
+                dimensions=self.dimensions,
+                phase=self.phase,
+                current_dimension=self.current_dimension,
+                exit_reason=exit_reason,
+                deadline_at=self.deadline_at,
+                ai_provider=self.ai_provider,
+                ai_model=self.ai_model,
+                time_limit_s=self.time_limit_s,
+                commit_sha=self.commit_sha,
+                commit_dirty=self.commit_dirty,
+                origin=self.origin,
+                grade_algo_version=GRADE_ALGO_VERSION,
+                coverage=self.coverage,
+                incomplete_reason=incomplete_reason,
+                queue_wait=self.queue_wait,
+            )
+            self._write_status(self.run_dir, status)
 
 
 @dataclass(frozen=True)
