@@ -75,6 +75,13 @@ CMD_DISCOVERY_TIMEOUT_S = 5
 # data and services read it), so it lives here rather than in one layer.
 EVIDENCE_DIRNAME = "evidence"
 
+# A dry run evaluates nothing, so its run folder lives here, under the
+# quodeq state dir and never inside an evaluations folder.
+DRY_RUNS_DIRNAME = "dry-runs"
+# Every dry run logs this once per dimension (run.log). Older releases wrote
+# dry runs into the evaluations folder; readers recognise them by this line.
+DRY_RUN_LOG_MARK = "Dry-run: skipping AI call for"
+
 # The run's evidence manifest (evidence/manifest.json) and the project-export
 # zip's top-level manifest share this filename. Written by the CLI pipeline,
 # read by data/services, copied by publish staging and zipped by api/zip.py.

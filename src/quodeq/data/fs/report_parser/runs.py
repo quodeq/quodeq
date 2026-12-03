@@ -34,6 +34,7 @@ from quodeq.data.fs.report_parser._run_info import (
     safe_read_dir as safe_read_dir,
 )
 from quodeq.data.fs.report_parser.run_dates import remember_run_dates, remembered_run_dates
+from quodeq.data.fs.dry_run_runs import is_legacy_dry_run
 from quodeq.data.fs.run_archive import restore_or_warn
 from quodeq.data.fs.run_cold import is_cold, is_frozen
 from quodeq.data.fs.report_files import list_report_files
@@ -258,7 +259,7 @@ def list_runs(reports_root: Path, project: str, *, limit: int = _DEFAULT_RUN_LIM
         # enumerators must agree or the Overview 404s on runs History shows.
         is_run = (run_dir / EVIDENCE_DIRNAME / MANIFEST_FILENAME).exists() \
             or (run_dir / "status.json").is_file()
-        if not is_run:
+        if not is_run or is_legacy_dry_run(run_dir):
             continue
         raw_status = read_run_status(run_dir)
         status = _run_status_for_entry(project_dir, raw_status, entry.name)
