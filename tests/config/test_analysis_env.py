@@ -14,7 +14,7 @@ from quodeq.config.analysis_env import (
 
 
 class TestAiTemperature:
-    @pytest.mark.parametrize(("raw", "value"), [("0", 0.0), ("0.7", 0.7), (" 1.5 ", 1.5), ("2", 2.0), (".5", 0.5)])
+    @pytest.mark.parametrize(("raw", "value"), [("0", 0.0), ("0.7", 0.7), (" 1.5 ", 1.5), ("2", 2.0), (".5", 0.5), ("0.25", 0.25), ("1.", 1.0)])
     def test_numbers_in_range_are_returned(self, raw, value):
         assert ai_temperature({"AI_TEMPERATURE": raw}) == value
 
@@ -22,7 +22,7 @@ class TestAiTemperature:
     def test_unset_or_blank_reads_as_none(self, env):
         assert ai_temperature(env) is None
 
-    @pytest.mark.parametrize("raw", ["-0.1", "2.01", "nan", "inf", "warm", "0_1", "-0", "1e0", "0,5"])
+    @pytest.mark.parametrize("raw", ["-0.1", "2.01", "nan", "inf", "warm", "0_1", "-0", "1e0", "0,5", "0.001", "0.7000001", "1e-05"])
     def test_a_set_value_that_is_not_a_temperature_raises(self, raw):
         with pytest.raises(ValueError, match="is not a temperature"):
             ai_temperature({"AI_TEMPERATURE": raw})
@@ -37,7 +37,7 @@ class TestAiTemperatureError:
     def test_set_but_invalid_names_the_variable_and_range(self, raw):
         message = ai_temperature_error({"AI_CMD": "ollama", "AI_TEMPERATURE": raw})
         assert message.startswith(f"AI_TEMPERATURE={raw!r} is not a temperature")
-        assert "from 0 to 2" in message
+        assert "from 0 to 2 with at most two decimals" in message
 
     @pytest.mark.parametrize("provider", ["claude", "codex", "openrouter", "custom"])
     def test_a_provider_without_a_temperature_refuses_any_value(self, provider):

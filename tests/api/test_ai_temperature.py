@@ -15,6 +15,7 @@ from quodeq.analysis.runner import AnalysisOptions
 from quodeq.api.app import create_app
 from quodeq.cli_evaluation import ResolvedInputs, build_run_config
 from quodeq.cli_parser import build_parser
+from quodeq.core.run.temperature import parse_temperature, temperature_text
 from quodeq.services.base import ActionProvider, EvaluationOptions
 from quodeq.services.filesystem import FilesystemActionProvider
 
@@ -37,6 +38,17 @@ class TestTemperatureInCacheKey:
 
     def test_each_temperature_gets_its_own_key(self) -> None:
         assert self._model_id(ai_temperature=0.2) != self._model_id(ai_temperature=0.3)
+
+    def test_every_accepted_temperature_has_a_key_of_its_own_in_plain_decimals(self) -> None:
+        """0 to 2 in steps of 0.01 is every temperature the rule accepts."""
+        keys = [self._model_id(ai_temperature=step / 100) for step in range(201)]
+        assert len(set(keys)) == len(keys)
+        assert not [key for key in keys if "e" in key.partition("temp=")[2]]
+
+
+def test_every_accepted_temperature_prints_as_a_plain_decimal_that_parses_back() -> None:
+    values = [step / 100 for step in range(201)]
+    assert [parse_temperature(temperature_text(value)) for value in values] == values
 
 
 @pytest.mark.parametrize(("env", "expected"), [({"AI_TEMPERATURE": "0.4"}, 0.4), ({}, None)])
@@ -61,7 +73,7 @@ class _StubJobs:
         return {"jobId": "test"}
 
 
-@pytest.mark.parametrize(("temperature", "exported"), [(0.7, "0.7"), (0.0, "0.0"), (None, None)])
+@pytest.mark.parametrize(("temperature", "exported"), [(0.7, "0.7"), (0.0, "0"), (0.01, "0.01"), (2.0, "2"), (None, None)])
 def test_temperature_exported_to_the_run_env(tmp_path: Path, temperature, exported) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -115,7 +127,7 @@ class TestEvaluateRoute:
         assert status == HTTPStatus.ACCEPTED
         assert str(captured["options"].ai_temperature) == "0.0"
 
-    @pytest.mark.parametrize("temperature", [0, 0.7, 2])
+    @pytest.mark.parametrize("temperature", [0, 0.7, 2, 0.01, 1.25])
     def test_temperature_in_range_reaches_the_options(self, tmp_path: Path, temperature) -> None:
         status, captured, _ = self._post(tmp_path, {"aiCmd": "ollama", "aiTemperature": temperature})
         assert status == HTTPStatus.ACCEPTED
@@ -126,11 +138,11 @@ class TestEvaluateRoute:
         assert status == HTTPStatus.ACCEPTED
         assert captured["options"].ai_temperature is None
 
-    @pytest.mark.parametrize("temperature", [-0.5, 2.5, "0.7", True])
+    @pytest.mark.parametrize("temperature", [-0.5, 2.5, "0.7", True, 0.00001, 0.7000001])
     def test_bad_temperature_is_rejected_without_echo(self, tmp_path: Path, temperature) -> None:
         status, captured, body = self._post(tmp_path, {"aiCmd": "ollama", "aiTemperature": temperature})
         assert status == HTTPStatus.BAD_REQUEST
-        assert body["error"] == "Temperature must be a number from 0 to 2."
+        assert body["error"] == "Temperature must be a number from 0 to 2 with at most two decimals."
         assert "options" not in captured
 
     @pytest.mark.parametrize("provider", ["claude", "openrouter", "custom"])

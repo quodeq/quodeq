@@ -19,7 +19,7 @@ from pathlib import Path
 from quodeq.analysis.run_types import RunConfig
 from quodeq.analysis.cache.entry import quodeq_version
 from quodeq.analysis.cache.key import SCHEMA_VERSION, CacheKey, compute_key
-from quodeq.core.run.temperature import DEFAULT_TEMPERATURE, normalized
+from quodeq.core.run.temperature import DEFAULT_TEMPERATURE, temperature_text
 from quodeq.analysis.fingerprint import (
     hash_file,
     hash_prompts_map,
@@ -128,7 +128,7 @@ def model_id_from(config: RunConfig) -> str:
     temperature = getattr(opts, "ai_temperature", None)
     if temperature is None or temperature == DEFAULT_TEMPERATURE:
         return model_id
-    return f"{model_id} temp={normalized(temperature):g}"
+    return f"{model_id} temp={temperature_text(temperature)}"
 
 
 def content_hash_for(

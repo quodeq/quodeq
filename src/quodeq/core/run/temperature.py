@@ -16,10 +16,13 @@ DEFAULT_TEMPERATURE = 0.1
 TEMPERATURE_MIN = 0.0
 TEMPERATURE_MAX = 2.0
 TEMPERATURE_PROVIDERS = LOCAL_SERVER_PROVIDERS
+# At most two decimals, so every accepted value prints as a plain decimal
+# (never "1e-05") and two different temperatures never share a cache key.
+TEMPERATURE_DECIMALS = 2
 
 # Plain decimals only: no sign, exponent, underscore, inf or nan, which
 # float() would otherwise accept ("0_1" reads as 1.0, "-0" as -0.0).
-_DECIMAL = re.compile(r"\d+(?:\.\d*)?|\.\d+")
+_DECIMAL = re.compile(r"\d+(?:\.\d{0,2})?|\.\d{1,2}")
 
 
 def takes_temperature(provider: str | None) -> bool:
@@ -27,16 +30,23 @@ def takes_temperature(provider: str | None) -> bool:
     return (provider or "") in TEMPERATURE_PROVIDERS
 
 
-def in_range(value: object) -> bool:
-    """True when *value* is a number (not a bool) from the minimum to the maximum."""
+def is_temperature(value: object) -> bool:
+    """True when *value* is a number (not a bool) in range with at most two decimals."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return False
-    return TEMPERATURE_MIN <= value <= TEMPERATURE_MAX
+    in_range = TEMPERATURE_MIN <= value <= TEMPERATURE_MAX
+    return in_range and round(value, TEMPERATURE_DECIMALS) == value
 
 
 def normalized(value: float) -> float:
     """*value* as a float with -0.0 folded into 0.0, so both name one temperature."""
     return float(value) + 0.0
+
+
+def temperature_text(value: float) -> str:
+    """*value* as a plain decimal ("0.7", "0", "1.25"), never in exponent form."""
+    text = f"{normalized(value):.{TEMPERATURE_DECIMALS}f}"
+    return text.rstrip("0").rstrip(".")
 
 
 def parse_temperature(raw: str) -> float | None:
@@ -45,12 +55,12 @@ def parse_temperature(raw: str) -> float | None:
     if not _DECIMAL.fullmatch(text):
         return None
     value = float(text)
-    return normalized(value) if in_range(value) else None
+    return normalized(value) if is_temperature(value) else None
 
 
 def range_text() -> str:
     """The accepted range, as every message names it."""
-    return f"from {TEMPERATURE_MIN:g} to {TEMPERATURE_MAX:g}"
+    return f"from {TEMPERATURE_MIN:g} to {TEMPERATURE_MAX:g} with at most two decimals"
 
 
 def providers_text() -> str:
