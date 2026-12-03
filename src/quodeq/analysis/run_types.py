@@ -77,6 +77,9 @@ class AnalysisOptions:
     # them from its own environment.
     ai_cmd_path: str | None = None
     ai_effort: str | None = None
+    # AI_TEMPERATURE, resolved by the CLI: part of the cache key. None is the
+    # default temperature.
+    ai_temperature: float | None = None
     cache_root: Path | None = None
     # Consecutive `file_done: error` markers that trip the dim-runner's
     # circuit breaker. 0 disables. The CLI resolves the QUODEQ_FAILURE_STREAK

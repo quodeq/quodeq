@@ -1,0 +1,60 @@
+"""The API-call harness of the run-environment tests: ``run_analysis`` driven
+down the API path to a faked OpenAI-compatible client."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import pytest
+
+from quodeq.analysis.subprocess import AnalysisConfig, run_analysis
+
+_OLLAMA = {"ollama": {"type": "api", "model": "m", "api_base": "http://localhost:11434/v1"}}
+# A finding without its verbatim snippet: the answer is followed by a repair re-ask.
+_SNIPPETLESS = json.dumps({"findings": [{
+    "req": "B-2", "t": "violation", "file": "main.py", "line": 1,
+    "severity": "minor", "w": "x", "reason": "r",
+}]})
+
+
+class _FakeClient:
+    """OpenAI-compatible stand-in: records the constructor and create kwargs."""
+
+    def __init__(self, responses: list[str | tuple[str, str]], **kwargs):
+        self.kwargs = kwargs
+        self.calls: list[dict] = []
+        self._responses = responses
+        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def _create(self, **kwargs):
+        self.calls.append(kwargs)
+        answer = self._responses[min(len(self.calls), len(self._responses)) - 1]
+        content, finish_reason = answer if isinstance(answer, tuple) else (answer, "stop")
+        msg = SimpleNamespace(content=content)
+        return SimpleNamespace(choices=[SimpleNamespace(finish_reason=finish_reason, message=msg)])
+
+
+def _run_api(tmp_path: Path, responses: list[str | tuple[str, str]] | None = None) -> list[_FakeClient]:
+    """Drive ``run_analysis`` down the API path to the (faked) OpenAI client."""
+    pytest.importorskip("openai", reason="requires the openai SDK")
+    (tmp_path / "main.py").write_text("x = 1\n")
+    built: list[_FakeClient] = []
+
+    def factory(**kwargs):
+        built.append(_FakeClient(responses or ['{"findings": []}'], **kwargs))
+        return built[-1]
+
+    cfg = AnalysisConfig(ai_cmd="ollama", ai_model="m", jsonl_file=tmp_path / "e.jsonl")
+    with patch("quodeq.analysis.subprocess.get_provider_configs", return_value=_OLLAMA), \
+         patch("quodeq.analysis._api_batch.assemble_api_prompt", return_value="prompt"), \
+         patch("openai.OpenAI", side_effect=factory):
+        run_analysis(tmp_path, "unused", tmp_path / "s.stream", cfg)
+    return built

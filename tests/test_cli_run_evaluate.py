@@ -6,6 +6,10 @@ import argparse
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
+
+from quodeq.core.run.exit_code import RunExitCode
+
 
 class TestRunEvaluate:
     @patch("quodeq.cli_evaluation.check_evaluate_prereqs", side_effect=RuntimeError("no claude"))
@@ -38,3 +42,34 @@ class TestRunEvaluate:
         result = run_evaluate(args)
         assert result == 0
         mock_pipeline.assert_called_once()
+
+
+class TestTemperatureGuard:
+    """A set but unusable AI_TEMPERATURE stops the run before anything starts,
+    instead of the run quietly using the default temperature."""
+
+    @pytest.mark.parametrize(("provider", "raw"), [
+        ("ollama", "warm"), ("ollama", "-0.1"), ("ollama", "2.5"), ("ollama", "nan"),
+        ("claude", "0.5"), ("openrouter", "0.5"),
+    ])
+    def test_invalid_temperature_exits_before_the_run(self, provider, raw, monkeypatch, capsys):
+        """Also a valid number for a provider that takes none, as the API answers 400."""
+        from quodeq.cli import run_evaluate
+        monkeypatch.setenv("AI_CMD", provider)
+        monkeypatch.setenv("AI_TEMPERATURE", raw)
+        with patch("quodeq.cli_evaluation.check_evaluate_prereqs") as prereqs, \
+             patch("quodeq.cli_evaluation.resolve_evaluation_inputs") as resolve:
+            assert run_evaluate(argparse.Namespace()) == RunExitCode.BAD_ARGUMENTS
+        assert "AI_TEMPERATURE" in capsys.readouterr().err
+        prereqs.assert_not_called()
+        resolve.assert_not_called()
+
+    @pytest.mark.parametrize("raw", ["", "  ", "0", "0.7", "2"])
+    def test_unset_empty_or_valid_temperature_goes_on(self, raw, monkeypatch):
+        from quodeq.cli import run_evaluate
+        monkeypatch.setenv("AI_CMD", "ollama")
+        monkeypatch.setenv("AI_TEMPERATURE", raw)
+        with patch("quodeq.cli_evaluation.check_evaluate_prereqs"), \
+             patch("quodeq.cli_evaluation.resolve_evaluation_inputs", return_value=None) as resolve:
+            assert run_evaluate(argparse.Namespace()) == 1  # stops at the stubbed inputs
+        resolve.assert_called_once()
