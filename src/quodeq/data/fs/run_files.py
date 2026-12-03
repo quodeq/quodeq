@@ -19,6 +19,7 @@ from quodeq.data.fs.report_files import report_dimension, report_file
 from quodeq.core.run.state import RunState, parse_run_state
 from quodeq.data.fs.run_archive import restore_or_warn
 from quodeq.data.fs.run_artifacts import read_json_object
+from quodeq.data.fs.run_settings_store import run_settings_stamp  # noqa: F401  (stat beside run_fingerprint, for services/wiring)
 from quodeq.shared.constants import EVIDENCE_DIRNAME, MANIFEST_FILENAME
 
 _logger = logging.getLogger(__name__)

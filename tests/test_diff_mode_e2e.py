@@ -10,6 +10,7 @@ boundary (not just at the argparse layer).
 """
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -51,10 +52,14 @@ def test_diff_mode_dry_run_produces_evidence_no_evaluation(tmp_path: Path) -> No
     )
     assert result.returncode == 0, f"stderr:\n{result.stderr}\nstdout:\n{result.stdout}"
 
-    evidence_dirs = list(output.rglob("evidence"))
+    # A dry run never writes among the evaluations, whatever --output says:
+    # its run lives under <QUODEQ_DIR>/dry-runs (the suite isolates QUODEQ_DIR).
+    assert not output.exists() or not any(output.rglob("status.json"))
+    dry_runs = Path(os.environ["QUODEQ_DIR"]) / "dry-runs"
+    evidence_dirs = list(dry_runs.rglob("evidence"))
     assert evidence_dirs, (
         f"no evidence/ dir produced; out tree:\n"
-        + "\n".join(str(p) for p in output.rglob("*"))
+        + "\n".join(str(p) for p in dry_runs.rglob("*"))
     )
     run_dir = evidence_dirs[0].parent
 

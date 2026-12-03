@@ -51,6 +51,7 @@ _PRODUCERS = {
     "quodeq.analysis.dimension_runner": ("CC_PHASE_ANALYZING", "CC_PHASE_SCORING"),
     "quodeq.analysis.subagents._pool_launcher": ("CC_PHASE_DEADLINE_EXTENDED",),
     "quodeq._cli_lifecycle": ("CC_PHASE_REPORT_PATH",),
+    "quodeq.cli_server_queue": ("CC_PHASE_QUEUE_WAIT",),
 }
 
 

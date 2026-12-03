@@ -33,6 +33,7 @@ from typing import Any
 
 from quodeq.shared import cancellation
 from quodeq.analysis.errors import provider_exit_reason
+from quodeq.analysis._run_lifecycle_queue import QueueWaitMixin
 from quodeq.core.run.completeness import incomplete_reason
 from quodeq.core.run.coverage import Coverage, run_coverage
 from quodeq.core.run.exit_reason import ExitReason
@@ -84,7 +85,7 @@ def _run_coverage(run_dir: Path) -> Coverage | None:
     )
 
 
-class RunLifecycleContext:
+class RunLifecycleContext(QueueWaitMixin):
     """Context manager composing status writes, heartbeat, signals, and atexit."""
 
     def __init__(

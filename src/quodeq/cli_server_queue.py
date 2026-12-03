@@ -11,9 +11,12 @@ comes after waits for it. ``--queue-timeout`` / ``QUODEQ_QUEUE_TIMEOUT``
 bounds the wait before the start (0 = no limit); a run that gives up exits 1,
 "could not start".
 
-What the queue did lands in ``settings.json`` under ``queue`` when the run
-ends. Programs that are not quodeq (an open ``ollama run``, another app)
-are outside the queue and can still use the server.
+While the run waits (to start, or aside for a manual run) its status.json
+carries a ``queue_wait`` block and the job stream a ``queue_wait`` marker,
+so the dashboard can show it as queued. What the queue did lands in
+``settings.json`` under ``queue`` when the run ends. Programs that are not
+quodeq (an open ``ollama run``, another app) are outside the queue and can
+still use the server.
 """
 from __future__ import annotations
 
@@ -30,9 +33,11 @@ from pathlib import Path
 
 from quodeq._cli_env import cli_environ
 from quodeq.analysis.provider_cache import get_provider_configs
+from quodeq.analysis.runner_markers import emit_marker
 from quodeq.analysis.runner import EvaluationError
 from quodeq.analysis.server_turn import ServerTurnGate, install_server_gate
 from quodeq.core.run.exit_code import RunExitCode
+from quodeq.core.run.queue_wait import QueueWait, queue_wait_to_dict
 from quodeq.core.run.server_queue import QueueClass, QueueRequest
 from quodeq.core.types.provider import Provider
 from quodeq.core.run.server_queue_policy import (
@@ -42,8 +47,8 @@ from quodeq.core.run.server_queue_policy import (
 from quodeq.data.fs.run_settings_store import record_run_section
 from quodeq.data.fs.server_queue_store import ServerQueueFile, default_queue_dir
 from quodeq.llm_bridge import load_ollama_model
-from quodeq.services.model_server_queue import ServerLease, ServerQueueTimeout
-from quodeq.shared.constants import ENV_TRUTHY
+from quodeq.services.model_server_queue import LeaseSinks, ServerLease, ServerQueueTimeout
+from quodeq.shared.constants import CC_PHASE_QUEUE_WAIT, ENV_TRUTHY
 from quodeq.shared import cancellation
 from quodeq.shared.log_sink import LoggerSink
 from quodeq.shared.utils import get_ai_model
@@ -153,15 +158,30 @@ def _stop_waiting(config: object) -> Callable[[], bool]:
     return stop
 
 
+WaitSink = Callable[[QueueWait | None], None]
+
+
+def _show_wait(on_wait: WaitSink | None) -> WaitSink:
+    """Publish a wait to the run's status (*on_wait*) and to the job's marker stream."""
+
+    def show(wait: QueueWait | None) -> None:
+        if on_wait is not None:
+            on_wait(wait)
+        emit_marker(CC_PHASE_QUEUE_WAIT, wait=None if wait is None else queue_wait_to_dict(wait))
+
+    return show
+
+
 @contextmanager
 def model_server_turn(
     args: argparse.Namespace, run_dir: Path, provider: str | None, config: object = None, *,
-    queue_dir: Path | None = None,
+    queue_dir: Path | None = None, on_wait: WaitSink | None = None,
 ) -> Iterator[QueueStats | None]:
     """Hold the run's turn on the model server for the block (None when the run is not queued).
 
     Waits before the block starts; an automated run may step aside inside
-    it. Raises EvaluationError when the wait times out or the line cannot be
+    it. Each change in its place in line goes to *on_wait* (None once it
+    holds the server). Raises EvaluationError when the wait times out or the line cannot be
     used (exit 1, "could not start").
     """
     key = None if getattr(args, "dry_run", False) else queued_server_key(provider)
@@ -178,7 +198,8 @@ def model_server_turn(
         exclusive=options.exclusive, label=f"run {run_dir.name}",
     )
     log = LoggerSink(_logger)
-    lease = ServerLease(ServerQueueFile(queue_dir or default_queue_dir(), key), request, stats, log=log)
+    sinks = LeaseSinks(log=log, on_wait=_show_wait(on_wait))
+    lease = ServerLease(ServerQueueFile(queue_dir or default_queue_dir(), key), request, stats, sinks=sinks)
     try:
         lease.wait_turn(options.timeout_s)
     except ServerQueueTimeout as exc:

@@ -22,8 +22,8 @@ from pathlib import Path
 from typing import Any
 
 from quodeq.core.observability import NULL_LOG, LogSink
-from quodeq.core.run.completeness import completeness_wire
 from quodeq.services._fs_project_primitives import trusted_repo_root
+from quodeq.services.dashboard_trend import run_list_entry
 from quodeq.services.grade_formula import is_custom
 from quodeq.services.wiring import count_commits_since, find_children, score_cache_session
 from quodeq.services.scoring import ProjectRows, get_project_scores
@@ -119,13 +119,7 @@ def build_compare_summary(reports_root: Path, project: str) -> dict[str, Any] | 
     if find_children(reports_root, project):
         return _parent_summary(reports_root, project)
     rows = ProjectRows.load(reports_root, project)
-    runs = [
-        {
-            "runId": r.run_id, "dateLabel": r.date_label, "status": r.status,
-            **completeness_wire(r.coverage, r.incomplete_reason),
-        }
-        for r in rows.runs
-    ]
+    runs = [run_list_entry(r) for r in rows.runs]
     if not runs:
         return _summary(reports_root, project, {}, [], [])
     return _summary(reports_root, project, rows.accumulated(), rows.trend(), runs)

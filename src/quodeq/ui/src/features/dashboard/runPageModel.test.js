@@ -68,3 +68,17 @@ test('runSub: an incomplete run says its score is partial; a complete one adds n
   assert.equal(incomplete.replace(/ /g, ' '), 'Partial score · 29 of 50 files, time limit');
   assert.equal(runSub({ run: null, selectedRun: { coverage } }), null);
 });
+
+test('runSub: a recorded run adds its effort and temperature after the model; an old run keeps the model alone', () => {
+  const run = { model: 'qwen3:8b', commit: '3e044f3' };
+  const settings = { provider: 'ollama', models: ['qwen3:8b'], effort: 'low', temperature: 0.1, temperatureDefault: true };
+  assert.equal(runSub({ run, selectedRun: { settings } }), held('qwen3:8b · low effort · temperature 0.1, default · 3e044f3'));
+  assert.equal(runSub({ run, selectedRun: {} }), 'qwen3:8b · 3e044f3');
+  assert.equal(runSub({ run: { ...run, settings }, selectedRun: null }), held('qwen3:8b · low effort · temperature 0.1, default · 3e044f3'));
+});
+
+test('runSub: a recorded run that names no model keeps the run log\'s model', () => {
+  const run = { origin: { kind: 'ci', workflow: 'Quodeq Nightly' }, model: 'opus', commit: '3e044f3' };
+  const settings = { provider: 'claude', models: [], effort: null };
+  assert.equal(runSub({ run, selectedRun: { settings } }), held('nightly · opus · default effort · 3e044f3'));
+});
