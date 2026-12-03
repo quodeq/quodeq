@@ -1394,7 +1394,11 @@ textarea:focus {
   border-color: var(--color-accent);
 }
 
-.settings-model-input--required {
+/* The second selector lifts it over the global input[type="text"] rule for a
+   text field marked invalid (a temperature that was not saved); a focused one
+   keeps the focus border. */
+.settings-model-input--required,
+input.settings-model-input--required[aria-invalid="true"]:not(:focus) {
   border-color: var(--color-danger);
   background: color-mix(in srgb, var(--color-danger) 5%, var(--color-bg-card));
 }
