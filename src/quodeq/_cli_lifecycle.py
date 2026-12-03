@@ -228,7 +228,7 @@ def _run_lifecycle_body(
             context.set_commit_sha(git_head_sha(source), dirty=git_worktree_dirty(source))
         with context as lifecycle:
             try:
-                with model_server_turn(args, paths.run_dir, ai_provider, config):  # waits before the budget starts
+                with model_server_turn(args, paths.run_dir, ai_provider, config, on_wait=lifecycle.set_queue_wait):
                     lifecycle.set_phase("analyzing")  # gates dashboard per-dimension polling
                     _apply_time_budget(args, lifecycle, config)
                     record_run_start(args, config, paths.run_dir, provider=ai_provider, model=ai_model)
