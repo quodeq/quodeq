@@ -150,6 +150,9 @@ class RunConfig:
     # concurrent runs in one process stay isolated. Consumers that receive
     # no ``RunConfig`` (``run_config=None``) fall back to each owner's own
     # module-level default instead.
+    # dim id -> whether the previous run's violations scored a queued file
+    # (``analysis.file_order``). Set by the queue builder, read by the record.
+    previous_run_ranked: dict[str, bool] = field(default_factory=dict, compare=False, repr=False)
     drop_counter: DropStatsCounter = field(default_factory=DropStatsCounter, compare=False, repr=False)
     mcp_registry: CliMcpRegistry = field(default_factory=_new_mcp_registry, compare=False, repr=False)
 

@@ -38,7 +38,9 @@ __all__ = [
     "load_priority_config",
     "reset_priority_config_cache",
     "PriorityContext",
+    "RankedFiles",
     "prioritize_files",
+    "rank_files",
 ]
 
 _DEFAULT_FAN_IN_DIVISOR = 3
@@ -62,6 +64,13 @@ class PriorityContext:
     priority_config: Mapping[str, Any] | None = None
 
 
+@dataclass(frozen=True)
+class RankedFiles:
+    """Files in priority order, and the ones the previous run's violations scored."""
+    files: list[str]
+    previous_run_scored: frozenset[str]
+
+
 def prioritize_files(
     files: list[str],
     src: Path,
@@ -73,6 +82,17 @@ def prioritize_files(
 
     See ``analysis.file_order`` for why the order matters and what it reads.
     """
+    return rank_files(files, src, dimension, context=context).files
+
+
+def rank_files(
+    files: list[str],
+    src: Path,
+    dimension: str,
+    *,
+    context: PriorityContext | None = None,
+) -> RankedFiles:
+    """``prioritize_files``, also naming the files the previous run's violations scored."""
     category = context.category if context else None
     language = context.language if context else None
     evidence_dir = context.evidence_dir if context else None
@@ -103,7 +123,10 @@ def prioritize_files(
     )
     scored = _score_files(files, src, dimension, category, inputs)
     scored.sort(key=lambda x: (-x[0], x[1]))
-    return [f for _, f in scored]
+    return RankedFiles(
+        files=[f for _, f in scored],
+        previous_run_scored=frozenset(f for f in files if prev_violations.get(f, 0) > 0),
+    )
 
 
 def _score_files(
