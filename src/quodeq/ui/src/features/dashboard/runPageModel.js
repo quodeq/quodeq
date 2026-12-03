@@ -15,6 +15,7 @@ import { SEVERITY_ORDER } from '../../vocab/severity.js';
 import { nameKey } from '../../utils/nameKey.js';
 import { dimensionsMetrics } from './overviewHeadModel.js';
 import { isIncompleteRun, incompleteSummary } from '../../models/runCompleteness.js';
+import { runSettings, runSettingsParts } from '../../models/runSettings.js';
 
 // A commit as the run log shows it: its first seven characters.
 const SHORT_SHA = 7;
@@ -54,20 +55,32 @@ function commitText(run, selectedRun) {
   return run?.commit || selectedRun?.commitSha?.slice(0, SHORT_SHA) || null;
 }
 
-/**
- * The sub line: where the run came from, the model, the commit, how long
- * it took and how many files it analysed, as History's run panel shows
- * them; what is unknown is left out (a shared project has no run log).
- * @param {{run: ?object, selectedRun: ?object}} args the run log entry and the dashboard's selected run
- * @returns {?string}
- */
 /** `Partial score · 29 of 50 files, time limit` for a run that ran to its end with files unread; else null. */
 function incompleteText(selectedRun) {
   return isIncompleteRun(selectedRun) ? t('run.partialScore', { summary: incompleteSummary(selectedRun) }) : null;
 }
 
+/**
+ * Model, effort and temperature from the run's settings record (the
+ * dashboard's, else the run log's); a run without one shows the run log's
+ * model alone, as before.
+ */
+function settingsParts(run, selectedRun) {
+  const recorded = runSettings(selectedRun) ? selectedRun : run;
+  const parts = runSettingsParts(recorded);
+  return parts.length ? parts : [run?.model];
+}
+
+/**
+ * The sub line: where the run came from, the model (with the effort and
+ * temperature the run recorded), the commit, how long it took and how many
+ * files it analysed, as History's run panel shows
+ * them; what is unknown is left out (a shared project has no run log).
+ * @param {{run: ?object, selectedRun: ?object}} args the run log entry and the dashboard's selected run
+ * @returns {?string}
+ */
 export function runSub({ run, selectedRun }) {
-  return [originLabel(run?.origin), run?.model, commitText(run, selectedRun), tookText(run), filesText(run), incompleteText(selectedRun)]
+  return [originLabel(run?.origin), ...settingsParts(run, selectedRun), commitText(run, selectedRun), tookText(run), filesText(run), incompleteText(selectedRun)]
     .filter(Boolean).map(keepTogether).join(t('violations.wbDot')) || null;
 }
 
