@@ -26,7 +26,7 @@ from quodeq.analysis.dimension_aliases import expand_dimension_aliases
 from quodeq.analysis.dispatch_policy import DispatchPolicy, default_dispatch_policy
 from quodeq.analysis.runner import AnalysisOptions
 from quodeq.config.analysis_env import (
-    FAILURE_STREAK_THRESHOLD_DEFAULT, agent_failure_streak_limit, ai_temperature,
+    FAILURE_STREAK_THRESHOLD_DEFAULT, agent_failure_streak_limit, ai_seed, ai_temperature,
     default_max_duration, default_max_turns, failure_streak_override,
 )
 from quodeq.shared.csv_values import split_csv
@@ -62,6 +62,7 @@ class _RunLimits:
     ai_cmd_path: str | None
     ai_effort: str | None
     ai_temperature: float | None
+    ai_seed: int | None
     cache_root: Path
     failure_streak_threshold: int
     agent_failure_streak_limit: int
@@ -83,6 +84,7 @@ def resolve_limits(args: argparse.Namespace, env: dict[str, str] | None = None) 
         ai_cmd_path=get_ai_cmd_path(environ),
         ai_effort=get_ai_effort(environ),
         ai_temperature=ai_temperature(environ),
+        ai_seed=ai_seed(environ),
         cache_root=default_cache_root(environ),
         failure_streak_threshold=_failure_streak_threshold(environ),
         agent_failure_streak_limit=agent_failure_streak_limit(environ),
@@ -119,6 +121,7 @@ def build_analysis_options(
         ai_cmd_path=limits.ai_cmd_path,
         ai_effort=limits.ai_effort,
         ai_temperature=limits.ai_temperature,
+        ai_seed=limits.ai_seed,
         cache_root=limits.cache_root,
         failure_streak_threshold=limits.failure_streak_threshold,
         agent_failure_streak_limit=limits.agent_failure_streak_limit,

@@ -75,7 +75,7 @@ from quodeq._cli_evaluate_finalize import (  # noqa: F401
 )
 from quodeq._cli_pipeline_exec import execute_pipeline, save_manifest
 from quodeq.analysis.effort import run_effort_error
-from quodeq.config.analysis_env import ai_temperature_error
+from quodeq.config.analysis_env import ai_seed_error, ai_temperature_error
 from quodeq.core.run.exit_code import RunExitCode
 from quodeq.cli_server_queue import queue_args_error
 from quodeq.cli_dry_run import is_dry_run, report_dry_run, route_dry_run_output
@@ -209,9 +209,9 @@ def _check_evaluate_args(args: argparse.Namespace) -> int | None:
         log_error(f"Error: {effort_error}")
         return RunExitCode.BAD_ARGUMENTS
 
-    temperature_error = ai_temperature_error(env)
-    if temperature_error is not None:
-        log_error(f"Error: {temperature_error}")
+    sampling_error = ai_temperature_error(env) or ai_seed_error(env)
+    if sampling_error is not None:
+        log_error(f"Error: {sampling_error}")
         return RunExitCode.BAD_ARGUMENTS
 
     queue_error = queue_args_error(args)

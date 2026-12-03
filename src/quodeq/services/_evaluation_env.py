@@ -43,8 +43,10 @@ def build_eval_env(
     base = resolve_env(env)
     built_env = {**base, "PYTHONUNBUFFERED": ENV_TRUTHY}
     # A run started from the app uses only the temperature its request asked
-    # for, never one left in the server's own environment.
+    # for, never one left in the server's own environment. The app cannot set
+    # a seed yet, so its runs never send one.
     built_env.pop("AI_TEMPERATURE", None)
+    built_env.pop("AI_SEED", None)
     built_env[RUN_ORIGIN_ENV] = ORIGIN_APP
     built_env["AI_CMD"] = ai_cmd
     # Validated at the API boundary (validate_ai_cmd_path); the scan

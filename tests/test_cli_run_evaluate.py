@@ -73,3 +73,36 @@ class TestTemperatureGuard:
              patch("quodeq.cli_evaluation.resolve_evaluation_inputs", return_value=None) as resolve:
             assert run_evaluate(argparse.Namespace()) == 1  # stops at the stubbed inputs
         resolve.assert_called_once()
+
+
+class TestSeedGuard:
+    """A set but unusable AI_SEED stops the run before anything starts,
+    instead of the run quietly going out without a seed."""
+
+    @pytest.mark.parametrize(("provider", "raw"), [
+        ("ollama", "lucky"), ("ollama", "-1"), ("ollama", "1.5"), ("ollama", "4294967295"), ("ollama", "9" * 5000),
+        ("claude", "42"), ("openrouter", "42"),
+    ])
+    def test_invalid_seed_exits_before_the_run(self, provider, raw, monkeypatch, capsys):
+        """Also a valid seed for a provider that takes none."""
+        from quodeq.cli import run_evaluate
+        monkeypatch.setenv("AI_CMD", provider)
+        monkeypatch.delenv("AI_TEMPERATURE", raising=False)
+        monkeypatch.setenv("AI_SEED", raw)
+        with patch("quodeq.cli_evaluation.check_evaluate_prereqs") as prereqs, \
+             patch("quodeq.cli_evaluation.resolve_evaluation_inputs") as resolve:
+            assert run_evaluate(argparse.Namespace()) == RunExitCode.BAD_ARGUMENTS
+        assert "AI_SEED" in capsys.readouterr().err
+        prereqs.assert_not_called()
+        resolve.assert_not_called()
+
+    @pytest.mark.parametrize("raw", ["", "  ", "0", "42"])
+    def test_unset_empty_or_valid_seed_goes_on(self, raw, monkeypatch):
+        from quodeq.cli import run_evaluate
+        monkeypatch.setenv("AI_CMD", "ollama")
+        monkeypatch.delenv("AI_TEMPERATURE", raising=False)
+        monkeypatch.setenv("AI_SEED", raw)
+        with patch("quodeq.cli_evaluation.check_evaluate_prereqs"), \
+             patch("quodeq.cli_evaluation.resolve_evaluation_inputs", return_value=None) as resolve:
+            assert run_evaluate(argparse.Namespace()) == 1  # stops at the stubbed inputs
+        resolve.assert_called_once()
