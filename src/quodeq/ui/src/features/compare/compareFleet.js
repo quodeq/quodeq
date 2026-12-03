@@ -12,8 +12,6 @@ import { roundOneDecimal } from '../../utils/rounding.js';
 import { SCORE_SCALE_MAX, PERCENT } from '../../constants.js';
 import { projectId } from '../../utils/projectIdentity.js';
 import { emptySeverityCounts, sumSeverityTallies } from '../../utils/severity.js';
-import { partialDimensionCount } from '../dashboard/overviewHeadModel.js';
-import { isIncompleteRun } from '../../models/runCompleteness.js';
 
 // consequenceLevel's return values, in ascending severity. CompareFleetView
 // and useCompareScopeActions both compare against CLEAR to decide whether a
@@ -133,14 +131,12 @@ function _rowFreshness(project, summary, now) {
 
 /**
  * Dimensions whose score comes from an incomplete run (one that ran to its
- * end with files unread) and read only part of the files, by the Overview's
- * own rule. The project's score is partial when any does; a project fed only
- * by complete runs gets no mark.
+ * end with files unread), as the server flags them against the project's
+ * full run list. The project's score is partial when any does, whatever made
+ * that run incomplete; a project fed only by complete runs gets no mark.
  */
 function incompleteDimensionCount(summary) {
-  const incomplete = new Set((summary?.trend || []).filter(isIncompleteRun).map((e) => e.runId));
-  if (!incomplete.size) return 0;
-  return partialDimensionCount((summary?.dimensions || []).filter((d) => incomplete.has(d.fromRunId)));
+  return (summary?.dimensions || []).filter((d) => d.fromIncompleteRun).length;
 }
 
 /** Whether the row has arrived yet and whether it has anything to show. */

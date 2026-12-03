@@ -44,3 +44,29 @@ def test_a_run_with_failed_files_records_why(tmp_path: Path) -> None:
 def test_a_run_whose_dimensions_were_not_reached_records_why(tmp_path: Path) -> None:
     status = _run(tmp_path, ("security", Coverage(50, 50), None), dims=["security", "usability"])
     assert (status["state"], status["incomplete_reason"]) == ("done", "stopped")
+
+
+def _broken_pipe_run(run_dir: Path, finished: list[tuple[str, Coverage]], dims: list[str]) -> dict:
+    try:
+        with RunLifecycleContext(run_dir=run_dir, job_id="j1", dimensions=dims):
+            for name, coverage in finished:
+                _finish(run_dir, name, coverage)
+            raise BrokenPipeError
+    except BrokenPipeError:
+        pass
+    return read_status(run_dir)
+
+
+def test_a_broken_pipe_after_every_file_was_read_is_complete(tmp_path: Path) -> None:
+    status = _broken_pipe_run(tmp_path, [("security", Coverage(50, 50))], ["security"])
+    assert (status["state"], "incomplete_reason" in status) == ("done", False)
+
+
+def test_a_broken_pipe_before_a_dimension_finished_records_a_stop(tmp_path: Path) -> None:
+    status = _broken_pipe_run(tmp_path, [("security", Coverage(50, 50))], ["security", "usability"])
+    assert (status["state"], status["incomplete_reason"]) == ("done", "stopped")
+
+
+def test_a_broken_pipe_before_any_dimension_finished_records_a_stop(tmp_path: Path) -> None:
+    status = _broken_pipe_run(tmp_path, [], ["security"])
+    assert (status["state"], status.get("incomplete_reason")) == ("done", "stopped")

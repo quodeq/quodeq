@@ -17,7 +17,8 @@ from quodeq.core.run.coverage import Coverage
 from quodeq.core.run.exit_reason import DEADLINE_EXIT_REASONS, ExitReason
 
 # Exit reasons that mean the run stopped work before its time was up:
-# the failure-streak breaker, or dimensions it then never started. Files
+# the failure-streak breaker, or dimensions it never started (after the
+# breaker, or because the run's output pipe broke). Files
 # left unread for no recorded reason (a dimension that ended on an error)
 # read as failures, never as a stop the run did not make.
 _STOP_EXIT_REASONS: frozenset[str] = frozenset({
@@ -35,7 +36,7 @@ class IncompleteReason(StrEnum):
     """Why a finished run left files unread, as stored in ``status.json``."""
 
     TIME_LIMIT = "time_limit"  # the run's time budget ran out
-    STOPPED = "stopped"  # a dimension stopped after failures in a row
+    STOPPED = "stopped"  # failures in a row, a broken pipe or unreached dimensions cut the run short
     FAILURES = "failures"  # files or a whole dimension came back as errors; nothing stopped early
 
 
@@ -43,17 +44,27 @@ def incomplete_reason(coverage: Coverage | None, exit_reason: str | None) -> Inc
     """Why the run is incomplete, or None when it read every file.
 
     A run with no coverage record (written before coverage existed, or one
-    that recorded nothing) is not judged: None. The stop that cut the run
+    stopped before any dimension recorded its counts) is judged by its exit
+    reason alone: incomplete when the time limit or a stop cut it short,
+    else not judged (None). A run that read no file because it had none
+    to read (``Coverage(0, 0)``) is complete. The stop that cut the run
     short outranks the failures it may also have had, since it is what left
     the bulk of the files unread.
     """
-    if coverage is None or coverage.complete:
+    if coverage is None:
+        return _stop_reason(exit_reason)
+    if coverage.complete:
         return None
+    return _stop_reason(exit_reason) or IncompleteReason.FAILURES
+
+
+def _stop_reason(exit_reason: str | None) -> IncompleteReason | None:
+    """The reason a recorded stop gives, or None when nothing stopped the run."""
     if exit_reason in DEADLINE_EXIT_REASONS:
         return IncompleteReason.TIME_LIMIT
     if exit_reason in _STOP_EXIT_REASONS:
         return IncompleteReason.STOPPED
-    return IncompleteReason.FAILURES
+    return None
 
 
 def completeness_wire(coverage: Coverage | None, reason: str | None) -> dict[str, Any]:
