@@ -96,6 +96,7 @@ function _buildStandings(holders, dimensionKey, now, summariesById) {
         principles: dim.principles,
         // Cross-project navigation targets for this project's dimension.
         runId: dim.fromRunId,
+        fromIncompleteRun: Boolean(dim.fromIncompleteRun),
         dimName: dim.name,
         dateLabel: dim.fromDateLabel,
       };
