@@ -17,6 +17,19 @@ class CoveragePayload(TypedDict):
     filesExcluded: int
 
 
+class RunSettingsPayload(TypedDict):
+    """What a run was made with, on the wire (core/run/settings_summary.py)."""
+    provider: str | None
+    models: list[str]
+    effort: str | None
+    efforts: NotRequired[list[str]]
+    effortAsked: NotRequired[str | None]
+    thinking: NotRequired[bool]
+    temperature: NotRequired[float]
+    temperatureDefault: NotRequired[bool]
+    temperatures: NotRequired[list[float]]
+
+
 class RunInfoPayload(TypedDict):
     """A run's identity on the wire: id plus its ISO and display dates.
 
@@ -24,12 +37,15 @@ class RunInfoPayload(TypedDict):
     ``trend``, ``partialRuns``) carries these three keys, in this order. An
     incomplete run adds ``incompleteReason`` and ``coverage``
     (core/run/completeness.completeness_wire); no other run carries them.
+    A run that recorded what it was made with adds ``settings``
+    (core/run/settings_summary.settings_wire).
     """
     runId: str
     dateISO: str | None
     dateLabel: str
     incompleteReason: NotRequired[str]
     coverage: NotRequired[CoveragePayload]
+    settings: NotRequired[RunSettingsPayload]
 
 
 class DimensionDetail(TypedDict):

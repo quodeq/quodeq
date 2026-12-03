@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from quodeq.core.run.coverage import Coverage
+from quodeq.core.run.settings_summary import RunSettingsSummary
 from quodeq.core.run.state import RunState
 from quodeq.data.fs.report_parser._date_utils import find_date_in_dir, normalize_date
 from quodeq.shared.validation import validate_path_segment
@@ -31,6 +32,9 @@ class RunInfo:
     # why it left the rest (IncompleteReason value).
     coverage: Coverage | None = None
     incomplete_reason: str | None = None
+    # What the run was made with (provider, models, effort, temperature),
+    # from its settings.json; None for a run that recorded none.
+    settings: RunSettingsSummary | None = None
 
 
 def safe_read_dir(path: Path) -> list[os.DirEntry[str]]:

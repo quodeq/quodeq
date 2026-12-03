@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from quodeq.core.run.coverage import Coverage
+from quodeq.core.run.settings_summary import RunSettingsSummary
 from quodeq.core.run.state import RunState
 from quodeq.data.fs.report_parser import RunInfo
 from quodeq.services import compare
@@ -254,3 +255,13 @@ def test_a_dimension_scored_by_an_incomplete_run_says_so(rows_stub, monkeypatch)
     })
     dims = compare.build_compare_summary(rows_stub, "proj-a")["dimensions"]
     assert [d.get("fromIncompleteRun", False) for d in dims] == [True, False]
+
+
+def test_a_last_run_carries_its_settings(rows_stub, monkeypatch):
+    run = RunInfo(
+        run_id="run-1", date_iso="2026-08-01T10:00:00", date_label="01 Aug", status=RunState.DONE,
+        settings=RunSettingsSummary("claude", ("opus",), None, None, None, False),
+    )
+    monkeypatch.setattr(_Rows, "runs_for", staticmethod(lambda project: [run]))
+    last = compare.build_compare_summary(rows_stub, "proj-a")["lastRun"]
+    assert last["settings"] == {"provider": "claude", "models": ["opus"], "effort": None}
