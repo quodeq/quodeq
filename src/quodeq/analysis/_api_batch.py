@@ -25,6 +25,7 @@ from quodeq.analysis.api_call_settings import record_call_settings
 from quodeq.analysis._api_source_gathering import (
     batch_files_by_size,
     gather_api_source_files,
+    run_files_per_call,
 )
 from quodeq.analysis._api_thinking import (
     apply_learned_thinking, reasoning_level, remember_needs_thinking, with_thinking_allowed,
@@ -41,6 +42,7 @@ from quodeq.config.analysis_env import (
     finding_repair_disabled, max_output_tokens_override,
 )
 from quodeq.context.trust_model import TrustModel, resolve_trust_model
+from quodeq.core.run.files_per_call import call_file_cap
 from quodeq.shared import cancellation
 
 if TYPE_CHECKING:
@@ -60,6 +62,13 @@ class _BatchContext:
     standards_text: str
     trust_model: TrustModel | None
     source_files: list[Path]
+    # The run's QUODEQ_FILES_PER_CALL, resolved once (``run_files_per_call``); None: unset.
+    files_per_call: int | None = None
+
+    @property
+    def file_cap(self) -> int | None:
+        """The cap on every call's files; None keeps the usual batching."""
+        return call_file_cap(self.files_per_call)
 
 
 def _resolve_standards_text(
@@ -93,12 +102,16 @@ def build_api_batch_context(
 ) -> _BatchContext | None:
     """Resolve the per-dimension batch inputs, or None when the queue is
     exhausted (``gather_api_source_files`` has already written the stream's
-    complete marker in that case)."""
+    complete marker in that case). A QUODEQ_FILES_PER_CALL that is not a file
+    count raises ValueError here, before any file is taken off the queue."""
     jsonl_file = cfg.jsonl_file
     if jsonl_file is None:
         jsonl_file = Path(str(stream_file).replace(".stream", "_evidence.jsonl"))
 
-    source_files = gather_api_source_files(work_dir, cfg, jsonl_file, stream_file)
+    per_call = run_files_per_call(cfg, env)
+    source_files = gather_api_source_files(
+        work_dir, cfg, jsonl_file, stream_file, file_cap=call_file_cap(per_call),
+    )
     if source_files is None:
         return None
 
@@ -106,7 +119,7 @@ def build_api_batch_context(
     # Resolved once per dimension: the same declared-then-detected trust
     # model the finding sink applies, briefed here to cut out-of-scope findings.
     trust_model = resolve_trust_model(work_dir)
-    return _BatchContext(work_dir, jsonl_file, standards_text, trust_model, source_files)
+    return _BatchContext(work_dir, jsonl_file, standards_text, trust_model, source_files, per_call)
 
 
 def _dispatch_one_batch(
@@ -221,7 +234,8 @@ def dispatch_api_batches(
     call each, stopping as soon as the run is cancelled.
 
     A batch whose answer is truncated by the output budget is re-sent in two
-    halves, down to single files; see ``_requeue_in_halves``. A single file
+    halves, down to single files; see ``_requeue_in_halves``. A batch never
+    holds more files than ``ctx.file_cap``, so neither do its halves. A single file
     that is still truncated is sent once more with thinking allowed, and when
     that answer is complete the model keeps thinking on; see ``_api_thinking``.
     An effort the user picked is never raised, so that last step only runs
@@ -232,7 +246,7 @@ def dispatch_api_batches(
         api_config = apply_learned_thinking(api_config)
     record_call_settings(cfg, api_config, env, adaptive_thinking=adaptive)
     thinking_config = with_thinking_allowed(api_config) if adaptive else None
-    queue = deque(batch_files_by_size(ctx.source_files, api_prompt_char_budget(env)))
+    queue = deque(batch_files_by_size(ctx.source_files, api_prompt_char_budget(env), ctx.file_cap))
     while queue:
         # A cancelled run (signal, breaker, fatal provider error) must not
         # keep burning model calls on the remaining batches.

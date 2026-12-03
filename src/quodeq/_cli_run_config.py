@@ -29,9 +29,11 @@ from quodeq.config.analysis_env import (
     FAILURE_STREAK_THRESHOLD_DEFAULT, agent_failure_streak_limit, ai_seed, ai_temperature,
     default_max_duration, default_max_turns, failure_streak_override,
 )
+from quodeq.config.files_per_call_env import FILES_PER_CALL_ENV, files_per_call, files_per_call_error
+from quodeq.llm_bridge import get_provider_type
 from quodeq.shared.csv_values import split_csv
 from quodeq.shared.logging import log_info
-from quodeq.shared.utils import get_ai_cmd_path, get_ai_effort
+from quodeq.shared.utils import get_ai_cmd, get_ai_cmd_path, get_ai_effort
 
 from quodeq._cli_env import (
     ENV_MAX_DURATION,
@@ -46,6 +48,18 @@ if TYPE_CHECKING:
     # Annotation only — a runtime import would close the cycle, since
     # cli_evaluation imports this module.
     from quodeq.cli_evaluation import RunConfigLocals
+
+
+def run_files_per_call_error(env: Mapping[str, str]) -> str | None:
+    """Why the run's QUODEQ_FILES_PER_CALL cannot be used by its provider, or None.
+
+    Unset or blank returns at once, so a run without the setting never looks
+    up its provider's type here.
+    """
+    if not env.get(FILES_PER_CALL_ENV, "").strip():
+        return None
+    provider_type = get_provider_type(get_ai_cmd(dict(env)))
+    return files_per_call_error(env, provider_type=provider_type)
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,6 +77,7 @@ class _RunLimits:
     ai_effort: str | None
     ai_temperature: float | None
     ai_seed: int | None
+    files_per_call: int | None
     cache_root: Path
     failure_streak_threshold: int
     agent_failure_streak_limit: int
@@ -85,6 +100,7 @@ def resolve_limits(args: argparse.Namespace, env: dict[str, str] | None = None) 
         ai_effort=get_ai_effort(environ),
         ai_temperature=ai_temperature(environ),
         ai_seed=ai_seed(environ),
+        files_per_call=files_per_call(environ),
         cache_root=default_cache_root(environ),
         failure_streak_threshold=_failure_streak_threshold(environ),
         agent_failure_streak_limit=agent_failure_streak_limit(environ),
@@ -122,6 +138,7 @@ def build_analysis_options(
         ai_effort=limits.ai_effort,
         ai_temperature=limits.ai_temperature,
         ai_seed=limits.ai_seed,
+        files_per_call=limits.files_per_call,
         cache_root=limits.cache_root,
         failure_streak_threshold=limits.failure_streak_threshold,
         agent_failure_streak_limit=limits.agent_failure_streak_limit,

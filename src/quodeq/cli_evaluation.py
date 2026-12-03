@@ -55,7 +55,8 @@ from quodeq._cli_env import (  # noqa: F401 — ENV_*/cli_env_int/no_verify re-e
     cli_env_int, cli_environ, no_verify, subagent_model,
 )
 from quodeq._cli_run_config import (
-    build_analysis_options, dimensions_filter_for, resolve_limits, standards_settings_for_run,
+    build_analysis_options, dimensions_filter_for, resolve_limits, run_files_per_call_error,
+    standards_settings_for_run,
 )
 from quodeq._cli_resolution import (  # noqa: F401
     ResolvedInputs, build_cli_manifest, cleanup_worktree, create_worktree,
@@ -209,7 +210,7 @@ def _check_evaluate_args(args: argparse.Namespace) -> int | None:
         log_error(f"Error: {effort_error}")
         return RunExitCode.BAD_ARGUMENTS
 
-    sampling_error = ai_temperature_error(env) or ai_seed_error(env)
+    sampling_error = ai_temperature_error(env) or ai_seed_error(env) or run_files_per_call_error(env)
     if sampling_error is not None:
         log_error(f"Error: {sampling_error}")
         return RunExitCode.BAD_ARGUMENTS

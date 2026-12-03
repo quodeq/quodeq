@@ -8,6 +8,7 @@ for its existing callers/tests) is a thin static-method delegate to it. The
 """
 from __future__ import annotations
 
+from quodeq.config.files_per_call_env import FILES_PER_CALL_ENV
 from quodeq.core.run.origin import ORIGIN_APP, RUN_ORIGIN_ENV
 from quodeq.core.run.temperature import temperature_text
 from quodeq.services.base import EvaluationOptions
@@ -44,9 +45,11 @@ def build_eval_env(
     built_env = {**base, "PYTHONUNBUFFERED": ENV_TRUTHY}
     # A run started from the app uses only the temperature its request asked
     # for, never one left in the server's own environment. The app cannot set
-    # a seed yet, so its runs never send one.
+    # a seed or a file count per call yet, so its runs never send a seed and
+    # batch their calls as usual.
     built_env.pop("AI_TEMPERATURE", None)
     built_env.pop("AI_SEED", None)
+    built_env.pop(FILES_PER_CALL_ENV, None)
     built_env[RUN_ORIGIN_ENV] = ORIGIN_APP
     built_env["AI_CMD"] = ai_cmd
     # Validated at the API boundary (validate_ai_cmd_path); the scan
