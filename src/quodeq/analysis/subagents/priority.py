@@ -54,6 +54,9 @@ class PriorityContext:
     evidence_dir: Path | None = None
     config: Any = None
     log: LogSink = NULL_LOG
+    # False leaves the previous run's violations out of the ranking: a clean
+    # scan reads nothing from earlier runs (see ``analysis.file_order``).
+    use_previous_run: bool = True
     # None = production default (load_priority_config(), looked up at call
     # time so tests can inject a fixed config without patching the loader).
     priority_config: Mapping[str, Any] | None = None
@@ -66,12 +69,16 @@ def prioritize_files(
     *,
     context: PriorityContext | None = None,
 ) -> list[str]:
-    """Score and sort files by analysis priority (highest first)."""
+    """Score and sort files by analysis priority (highest first), ties by path.
+
+    See ``analysis.file_order`` for why the order matters and what it reads.
+    """
     category = context.category if context else None
     language = context.language if context else None
     evidence_dir = context.evidence_dir if context else None
     config = context.config if context else None
     log = context.log if context else NULL_LOG
+    use_previous_run = context.use_previous_run if context else True
     injected_priority_config = context.priority_config if context else None
     priority_config = (
         injected_priority_config if injected_priority_config is not None
@@ -84,7 +91,10 @@ def prioritize_files(
     # Batch computations (one pass each)
     fan_in = compute_fan_in(files, src, language or "", config=priority_config) if language else {}
     git_scores = compute_git_scores(files, src, config=priority_config)
-    prev_violations = compute_previous_violations(config, evidence_dir, dimension) if evidence_dir and config else {}
+    prev_violations = (
+        compute_previous_violations(config, evidence_dir, dimension)
+        if evidence_dir and config and use_previous_run else {}
+    )
 
     inputs = ScoringInputs(
         fan_in=fan_in, fan_in_divisor=fan_in_divisor, fan_in_max=fan_in_max,

@@ -1,6 +1,7 @@
 """Source file listing and filtering for subagent queues."""
 from __future__ import annotations
 
+from quodeq.analysis.file_order import order_uses_previous_run
 from quodeq.analysis.run_types import RunConfig
 from quodeq.analysis.subagents.priority import PriorityContext, prioritize_files
 
@@ -63,6 +64,7 @@ def list_source_files(
                 language=config.language,
                 evidence_dir=evidence_dir,
                 config=config,
+                use_previous_run=order_uses_previous_run(config.options),
             ),
         )
 

@@ -71,3 +71,10 @@ def test_default_effort_sends_thinking_off_and_may_raise_it(tmp_path, monkeypatc
     record = _record_for(tmp_path, monkeypatch, None)
     assert (record["run"]["effort"], record["api"]["reasoning_effort"]) == (None, "none")
     assert record["api"]["truncated_retry"] == "halves_then_thinking"
+
+
+def test_the_record_names_the_file_order_rule(tmp_path, monkeypatch):
+    record = _record_for(tmp_path, monkeypatch, None)
+    # AnalysisOptions defaults to an incremental run that verifies findings.
+    assert (record["api"]["file_order"], record["api"]["file_order_previous_run"]) == (
+        "priority_then_path", True)
