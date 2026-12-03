@@ -16,6 +16,7 @@ import { t } from '../../../strings/index.js';
 import { jobStatusLabel } from '../../../strings/labels.js';
 import { JOB_STATUS, JOB_TERMINAL } from '../../../vocab/jobStatus.js';
 import { EVAL_DISMISS_ACTION } from '../evaluationVocab.js';
+import { isIncompleteRun, incompleteSummary } from '../../../models/runCompleteness.js';
 
 // A cancelled/failed job whose run hit its time budget is not an error:
 // the header must agree with the coverage banner below it, which already
@@ -25,9 +26,17 @@ function isTimeLimitEnd(status, exitReason) {
   return (status === JOB_STATUS.CANCELLED || status === JOB_STATUS.FAILED) && isTimeLimitExit(exitReason);
 }
 
-function termNameForStatus(status, exitReason) {
+// A job that finished while its run left files unread (a done run whose
+// progress carries an incompleteReason): the process succeeded, the run did
+// not read everything, and the header must not call it complete.
+function isIncompleteEnd(status, progress) {
+  return status === JOB_STATUS.DONE && isIncompleteRun(progress);
+}
+
+function termNameForStatus(status, exitReason, progress) {
   if (status === JOB_STATUS.RUNNING) return t('evaluate.termInProgress');
   if (isTimeLimitEnd(status, exitReason)) return t('evaluate.termTimeLimit');
+  if (isIncompleteEnd(status, progress)) return t('evaluate.termIncomplete');
   if (status === JOB_STATUS.DONE)    return t('evaluate.termComplete');
   if (status === JOB_STATUS.FAILED)  return t('evaluate.termFailed');
   if (status === JOB_STATUS.LOST)    return t('evaluate.termLost');
@@ -36,9 +45,12 @@ function termNameForStatus(status, exitReason) {
 
 // A running job shows a pulsing dot: the title already says the run is in
 // progress. Finished jobs keep a pill that names how they ended.
-function RunPill({ status, exitReason }) {
+function RunPill({ status, exitReason, progress }) {
   if (status === JOB_STATUS.RUNNING) {
     return <span className="eval-run-dot" role="img" aria-label={t('evaluate.runningAria')} />;
+  }
+  if (isIncompleteEnd(status, progress)) {
+    return <span className="eval-run-pill eval-run-pill--neutral" title={t('run.partialScoreTitle')}>{incompleteSummary(progress)}</span>;
   }
   // Finished: the dot settles into a still check. Other endings keep a pill
   // that names how the run ended, which the title alone does not say.
@@ -80,11 +92,11 @@ function ReviewEndLine({ job, progress }) {
   return <p className="eval-review-posted">{t(job.vanished ? 'evaluate.reviewGoesToPr' : 'evaluate.reviewPosted')}</p>;
 }
 
-function StatusMark({ job }) {
+function StatusMark({ job, progress }) {
   // A run whose folder vanished ended in a way nobody recorded here: a
   // neutral "ended", never a guessed "complete" or the red "lost".
   if (job.vanished) return <span className="eval-run-pill eval-run-pill--neutral">{t('evaluate.endedPill')}</span>;
-  return <RunPill status={job.status} exitReason={job.exitReason} />;
+  return <RunPill status={job.status} exitReason={job.exitReason} progress={progress} />;
 }
 
 function PrimaryPill({ label, onClick }) {
@@ -119,9 +131,9 @@ function JobActions({ job, progress, onDismiss, onCancel }) {
 }
 
 function JobHeader({ job, progress, onDismiss, onCancel }) {
-  const name = job.vanished ? t('evaluate.termEnded') : termNameForStatus(job.status, job.exitReason);
+  const name = job.vanished ? t('evaluate.termEnded') : termNameForStatus(job.status, job.exitReason, progress);
   return (
-    <PageToolbar title={t('evaluate.pageTitle')} subject={name} badge={<><StatusMark job={job} /><ExternalTag job={job} progress={progress} /></>}>
+    <PageToolbar title={t('evaluate.pageTitle')} subject={name} badge={<><StatusMark job={job} progress={progress} /><ExternalTag job={job} progress={progress} /></>}>
       <JobActions job={job} progress={progress} onDismiss={onDismiss} onCancel={onCancel} />
     </PageToolbar>
   );

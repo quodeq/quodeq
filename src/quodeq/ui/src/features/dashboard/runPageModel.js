@@ -14,6 +14,7 @@ import { sinceSummary } from '../../models/sinceSummary.js';
 import { SEVERITY_ORDER } from '../../vocab/severity.js';
 import { nameKey } from '../../utils/nameKey.js';
 import { dimensionsMetrics } from './overviewHeadModel.js';
+import { isIncompleteRun, incompleteSummary } from '../../models/runCompleteness.js';
 
 // A commit as the run log shows it: its first seven characters.
 const SHORT_SHA = 7;
@@ -60,8 +61,13 @@ function commitText(run, selectedRun) {
  * @param {{run: ?object, selectedRun: ?object}} args the run log entry and the dashboard's selected run
  * @returns {?string}
  */
+/** `Partial score · 29 of 50 files, time limit` for a run that ran to its end with files unread; else null. */
+function incompleteText(selectedRun) {
+  return isIncompleteRun(selectedRun) ? t('run.partialScore', { summary: incompleteSummary(selectedRun) }) : null;
+}
+
 export function runSub({ run, selectedRun }) {
-  return [originLabel(run?.origin), run?.model, commitText(run, selectedRun), tookText(run), filesText(run)]
+  return [originLabel(run?.origin), run?.model, commitText(run, selectedRun), tookText(run), filesText(run), incompleteText(selectedRun)]
     .filter(Boolean).map(keepTogether).join(t('violations.wbDot')) || null;
 }
 

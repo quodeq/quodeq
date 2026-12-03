@@ -4,6 +4,7 @@
 // closing line).
 import { t } from '../../../strings/index.js';
 import { JOB_STATUS } from '../../../vocab/jobStatus.js';
+import { INCOMPLETE_END } from '../../../vocab/incompleteReason.js';
 
 // Terminal-state text, resolved once at module scope. Safe per
 // strings/moduleScope.test.js's documented convention: en.json is a static
@@ -19,6 +20,8 @@ export const TERMINAL_STATE_LINE = {
   [JOB_STATUS.FAILED]: t('evaluate.logFailed'),
   [JOB_STATUS.LOST]: t('evaluate.logLost'),
   [JOB_STATUS.DONE]: t('evaluate.logComplete'),
+  // A done run that left files unread (api/_log_tail_helpers.stream_terminal_state).
+  [INCOMPLETE_END]: t('evaluate.logIncomplete'),
 };
 
 /** The stream's `done` payload is arbitrary text, so look up own keys only:
@@ -37,4 +40,5 @@ export const JOB_STATUS_WORD = {
   [JOB_STATUS.FAILED]: 'failed',
   [JOB_STATUS.CANCELLED]: 'cancelled',
   [JOB_STATUS.LOST]: 'lost',
+  [INCOMPLETE_END]: 'incomplete',
 };

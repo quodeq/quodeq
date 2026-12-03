@@ -12,6 +12,7 @@ import {
 } from '../../../components/scoreChartPanel.jsx';
 import { PANEL_CHART_HEIGHT_PX, runChartInteraction } from '../../../components/scoreChartHelpers.js';
 import { countsLine } from '../../history/components/chartTooltipCounts.jsx';
+import { isIncompleteRun, incompleteSummary } from '../../../models/runCompleteness.js';
 
 const MAX_CHART_RUNS = 20;
 const MAX_BAR_SIZE = 28;
@@ -49,12 +50,18 @@ function partialNote(entry) {
   );
 }
 
+// A point whose run left files unread: its score covers only the files read.
+function incompleteNote(entry) {
+  if (!isIncompleteRun(entry)) return null;
+  return <span className="rht-coverage">{t('run.partialScore', { summary: incompleteSummary(entry) })}</span>;
+}
+
 // The counts line is the bucket's newest run's criticals, majors and open
 // types: the run the tooltip names, not a project-wide figure.
 export const RunHistoryTooltip = makeScoreTooltip({
   label: periodOrDateLabel,
   missingScore: MISSING_SCORE,
-  extra: (entry) => <>{countsLine(entry, { runLabel: entry.dateLabel })}{partialNote(entry)}</>,
+  extra: (entry) => <>{countsLine(entry, { runLabel: entry.dateLabel })}{partialNote(entry)}{incompleteNote(entry)}</>,
 });
 
 const CHART_PRESENTATION = {

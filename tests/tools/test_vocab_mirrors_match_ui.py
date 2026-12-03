@@ -15,6 +15,7 @@ import pytest
 
 from quodeq.api.sse_frames import SseEvent
 from quodeq.core.run.dimensions import DimState
+from quodeq.core.run.completeness import IncompleteReason
 from quodeq.core.run.exit_reason import ExitReason
 from quodeq.core.run.job_status import JobStatus
 from quodeq.core.run.state import RunState
@@ -43,6 +44,7 @@ _MIRRORS = [
     ("vocab/runState.js", "RUN_STATE", RunState),
     ("vocab/jobStatus.js", "JOB_STATUS", JobStatus),
     ("vocab/exitReason.js", "EXIT_REASON", ExitReason),
+    ("vocab/incompleteReason.js", "INCOMPLETE_REASON", IncompleteReason),
     ("vocab/severity.js", "SEVERITY", Severity),
     ("vocab/evidenceConfidence.js", "EVIDENCE_CONFIDENCE", ConfidenceLevel),
     ("vocab/grade.js", "GRADE", Grade),

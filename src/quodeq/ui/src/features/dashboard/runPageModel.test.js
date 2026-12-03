@@ -61,3 +61,10 @@ test('the run diff folds into per-dimension changes and the since line', () => {
   assert.equal(view.perDim.usability.resolved, 3);
   assert.deepEqual(view.since, { newCount: 4, resolvedCount: 5, typesOpened: 1, typesClosed: 0 });
 });
+
+test('runSub: an incomplete run says its score is partial; a complete one adds nothing', () => {
+  const coverage = { filesTotal: 50, filesRead: 29, filesFailed: 0, filesNotReached: 21, filesExcluded: 0 };
+  const incomplete = runSub({ run: null, selectedRun: { incompleteReason: 'time_limit', coverage } });
+  assert.equal(incomplete.replace(/ /g, ' '), 'Partial score · 29 of 50 files, time limit');
+  assert.equal(runSub({ run: null, selectedRun: { coverage } }), null);
+});

@@ -38,6 +38,7 @@ import {
 import { SCORE_SCALE_MAX } from '../constants.js';
 import { getGradeThresholds } from '../utils/gradeThresholds.js';
 import { scoreGradeColorVar } from '../utils/gradeFormatting.js';
+import { isIncompleteRun } from '../models/runCompleteness.js';
 
 // Bars are read as a fraction of a full 0-10 score, so the axis is absolute
 // rather than fitted to the data (see RunHistoryPanel's note).
@@ -69,14 +70,26 @@ export function SelectedDot({ cx, cy, payload, selectedRunId }) {
 // Not components: recharts finds <Cell> and <ReferenceLine> children by
 // inspecting <Bar>'s / the chart's immediate JSX children, so wrapping them in
 // a component would hide them and the bars would fall back to a default fill.
+// A point from a run that left files unread is outlined with a dashed line:
+// its score covers only the files it read (models/runCompleteness.js).
+const PARTIAL_BAR_DASH = '3 2';
+const PARTIAL_BAR_STROKE_WIDTH = 1;
+
+function barStroke(entry, hovered) {
+  if (hovered) return { stroke: cssVar('--color-chart-stroke'), strokeWidth: HOVER_STROKE_WIDTH };
+  if (isIncompleteRun(entry)) {
+    return { stroke: cssVar('--color-chart-stroke'), strokeWidth: PARTIAL_BAR_STROKE_WIDTH, strokeDasharray: PARTIAL_BAR_DASH };
+  }
+  return { stroke: 'none', strokeWidth: 0 };
+}
+
 function renderScoreBarCells(data, selectedRunId, hoveredIndex) {
   return data.map((entry, i) => (
     <Cell
       key={entry.runId ?? i}
       fill={scoreBarColor(entry.numericAverage)}
       opacity={entry.runId === selectedRunId ? SELECTED_BAR_OPACITY : DESELECTED_BAR_OPACITY}
-      stroke={hoveredIndex === i ? cssVar('--color-chart-stroke') : 'none'}
-      strokeWidth={hoveredIndex === i ? HOVER_STROKE_WIDTH : 0}
+      {...barStroke(entry, hoveredIndex === i)}
     />
   ));
 }

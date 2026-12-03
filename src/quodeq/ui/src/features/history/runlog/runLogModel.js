@@ -1,4 +1,5 @@
 import { cancelledScopeLabel } from './cancelledRun.js';
+import { isIncompleteRun, incompleteSummary } from '../../../models/runCompleteness.js';
 
 export const STRIP_RUNS = 20;
 // A bar needs a same-model baseline; under two of them the strip has nothing to say and stays hidden.
@@ -14,8 +15,12 @@ export const STRIP_PAGE = 10;
 const OUTLIER_GAP = 3;
 const OUTLIER_FLOOR = 10;
 
-/** `6 dims` for a full run; for a partial (cancelled) one, how far it got: `cancelled · 4 of 6`. */
+/**
+ * `6 dims` for a full run; for a partial one, how far it got: `cancelled · 4 of 6`, or for one that ran to
+ * its end with files unread `incomplete · 29 of 50 files, time limit`.
+ */
 export function scopeLabel(run, t) {
+  if (isIncompleteRun(run)) return t('history.scopeIncomplete', { summary: incompleteSummary(run) });
   return run.partial ? cancelledScopeLabel(run) : t('history.scopeDims', { count: run.dims.length });
 }
 
@@ -69,6 +74,8 @@ function trendRow(entry, partial) {
     runId: entry.runId, jobId: null, startedAt: entry.dateISO, status: RUN_DONE,
     model: null, provider: null, commit: null, origin: null,
     dims: details.map((d) => d.dimension).sort(), partial,
+    // Only an incomplete run's entry carries these (core/run/completeness).
+    ...(entry.incompleteReason ? { incompleteReason: entry.incompleteReason, coverage: entry.coverage ?? null } : {}),
     score: entry.runNumericAverage ?? entry.numericAverage ?? null,
     grade: entry.runOverallGrade ?? entry.overallGrade ?? null,
     // The trend's `majors` counts critical + major; the log's is major only.

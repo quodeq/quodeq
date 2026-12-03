@@ -66,6 +66,11 @@ function Head({ axis, sort, onSort, hasCoverage, showLastScan }) {
   );
 }
 
+/** `Partial score: 2 dimensions read only part of the files`. */
+function partialScoreTitle(count) {
+  return t('compare.partialScore', { what: t(pluralKey(count, 'overview.subPartialOne', 'overview.subPartial'), { count }) });
+}
+
 function Name({ row, onOpenProject }) {
   return (
     <span className="compare-fleettable__name">
@@ -89,7 +94,12 @@ function Row({ row, rank, axis, fleetScore, hasCoverage, showLastScan, hover, se
       <span className="compare-fleettable__rank">{rank}</span>
       <Name row={row} onOpenProject={onOpenProject} />
       <ScoreDot score={row.score} axis={axis} fleetScore={fleetScore} />
-      <span className={`compare-fleettable__num compare-fleettable__score ${scoreColorClass(row.score)}`}>{score1(row.score)}</span>
+      <span
+        className={`compare-fleettable__num compare-fleettable__score ${scoreColorClass(row.score)}${row.partialDims ? ' compare-fleettable__score--partial' : ''}`}
+        title={row.partialDims ? partialScoreTitle(row.partialDims) : undefined}
+      >
+        {score1(row.score)}
+      </span>
       <span className="compare-fleettable__num" title={row.delta == null ? t('compare.noRuns30d') : undefined}>
         {row.delta == null ? NONE : <CompareDeltaBadge delta={row.delta} />}
       </span>

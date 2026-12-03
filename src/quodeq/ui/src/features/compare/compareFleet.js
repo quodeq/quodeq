@@ -12,6 +12,8 @@ import { roundOneDecimal } from '../../utils/rounding.js';
 import { SCORE_SCALE_MAX, PERCENT } from '../../constants.js';
 import { projectId } from '../../utils/projectIdentity.js';
 import { emptySeverityCounts, sumSeverityTallies } from '../../utils/severity.js';
+import { partialDimensionCount } from '../dashboard/overviewHeadModel.js';
+import { isIncompleteRun } from '../../models/runCompleteness.js';
 
 // consequenceLevel's return values, in ascending severity. CompareFleetView
 // and useCompareScopeActions both compare against CLEAR to decide whether a
@@ -129,6 +131,18 @@ function _rowFreshness(project, summary, now) {
   return { lastISO, stale: _deriveStaleness(commitsSince, ageDays), commitsSince };
 }
 
+/**
+ * Dimensions whose score comes from an incomplete run (one that ran to its
+ * end with files unread) and read only part of the files, by the Overview's
+ * own rule. The project's score is partial when any does; a project fed only
+ * by complete runs gets no mark.
+ */
+function incompleteDimensionCount(summary) {
+  const incomplete = new Set((summary?.trend || []).filter(isIncompleteRun).map((e) => e.runId));
+  if (!incomplete.size) return 0;
+  return partialDimensionCount((summary?.dimensions || []).filter((d) => incomplete.has(d.fromRunId)));
+}
+
 /** Whether the row has arrived yet and whether it has anything to show. */
 function _rowStatus(project, summary, score) {
   return {
@@ -136,6 +150,7 @@ function _rowStatus(project, summary, score) {
     loaded: summary !== undefined,
     hasData: score != null,
     dims: _buildRowDims(summary),
+    partialDims: incompleteDimensionCount(summary),
   };
 }
 
