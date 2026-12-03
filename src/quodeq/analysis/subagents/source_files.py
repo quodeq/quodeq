@@ -1,8 +1,20 @@
 """Source file listing and filtering for subagent queues."""
 from __future__ import annotations
 
+from typing import NamedTuple
+
+from quodeq.analysis.file_order import order_uses_previous_run
 from quodeq.analysis.run_types import RunConfig
-from quodeq.analysis.subagents.priority import PriorityContext, prioritize_files
+from quodeq.analysis.subagents.priority import PriorityContext, rank_files
+
+
+class SourceListing(NamedTuple):
+    """``list_source_files``'s answer, plus whether the previous run's
+    violations scored any of the listed files (and so may have moved them)."""
+    files: list[str]
+    extensions: set[str]
+    excluded: list[str]
+    previous_run_ranked: bool = False
 
 
 def _resolve_source_files(config: RunConfig) -> tuple[list[str], set[str]] | None:
@@ -42,9 +54,21 @@ def list_source_files(
     size cap) — kept out of ``files`` so queues, estimates, and coverage
     denominators all agree with what the worker will actually send.
     """
+    listing = list_queue_files(
+        config, dim_id, ignore_file_filter=ignore_file_filter, prioritize=prioritize,
+    )
+    return listing.files, listing.extensions, listing.excluded
+
+
+def list_queue_files(
+    config: RunConfig, dim_id: str, *, ignore_file_filter: bool = False,
+    prioritize: bool = True,
+) -> SourceListing:
+    """``list_source_files`` with ``previous_run_ranked``: True only when the
+    previous run's violations scored at least one listed file."""
     resolved = _resolve_source_files(config)
     if resolved is None:
-        return [], set(), []
+        return SourceListing([], set(), [])
     files, extensions = resolved
 
     excluded: list[str] = []
@@ -52,23 +76,29 @@ def list_source_files(
     if policy.provider_is_api():
         files, excluded = policy.split_api_dispatchable(config.src, files)
         if not files:
-            return [], extensions, excluded
+            return SourceListing([], extensions, excluded)
 
+    scored_by_previous_run: frozenset[str] = frozenset()
     if prioritize:
         evidence_dir = config.work_dir or config.src
-        files = prioritize_files(
+        ranked = rank_files(
             files, config.src, dim_id,
             context=PriorityContext(
                 category=_resolve_priority_category(config),
                 language=config.language,
                 evidence_dir=evidence_dir,
                 config=config,
+                use_previous_run=order_uses_previous_run(config.options),
             ),
         )
+        files, scored_by_previous_run = ranked.files, ranked.previous_run_scored
 
     # Incremental mode: filter to only changed + dependent files
     if not ignore_file_filter and config.options.incremental_file_filter is not None:
         filter_set = config.options.incremental_file_filter
         files = [f for f in files if f in filter_set]
 
-    return files, extensions, excluded
+    return SourceListing(
+        files, extensions, excluded,
+        previous_run_ranked=any(f in scored_by_previous_run for f in files),
+    )
