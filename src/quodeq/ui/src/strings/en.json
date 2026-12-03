@@ -1703,7 +1703,7 @@
   "settings.temperatureDefaultValue": "the default, {value}",
   "settings.temperatureDesc": "How much the model's answers vary. Leave it empty for the default, {value}.",
   "settings.temperatureHelpAria": "Temperature help",
-  "settings.temperatureHint": "Lower values give steadier answers that repeat from run to run, higher values give more varied ones. Pick a number from 0 to 2, with at most two decimals. Results are cached per temperature, so after a change the next evaluation analyses every file again.",
+  "settings.temperatureHint": "Lower values give less varied answers, higher values more varied ones. Two runs can still differ at 0. Pick a number from 0 to 2, with at most two decimals. Results are cached per temperature, so after a change the next evaluation analyses every file again.",
   "settings.temperatureInvalid": "Not saved. Type a number from {min} to {max} with at most two decimals, such as 0.7. Still using {saved}.",
   "settings.terminalEnable": "Enable terminal",
   "settings.terminalEnableDesc": "Shows a shell (❯_) in the toolbar drawer. Ctrl+Shift+` opens it. Localhost only; on by default.",
