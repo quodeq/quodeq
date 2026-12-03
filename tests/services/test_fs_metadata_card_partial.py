@@ -49,3 +49,20 @@ def test_dimensions_from_an_incomplete_run_are_counted(monkeypatch):
 def test_a_summary_cached_before_the_count_reads_zero():
     card = CardSummary.of({"grade": "Good", "score": 7.0, "files": 10}, pending=False)
     assert (card.grade, card.partial_dims, card.pending) == ("Good", 0, False)
+
+
+def test_a_complete_project_sends_no_partial_field():
+    """The listing payload of a project fed only by complete runs is what it was."""
+    from quodeq.core.types.project import ProjectEntry
+    from quodeq.shared.serialization import to_camel_dict
+
+    assert "partialDims" not in to_camel_dict(ProjectEntry(id="p", name="p"))
+    assert to_camel_dict(ProjectEntry(id="p", name="p", partial_dims=2))["partialDims"] == 2
+
+
+def test_the_remote_mapper_reads_a_missing_count_as_none():
+    from quodeq.data.mappers import parse_project_entry
+
+    # get_int reads a missing key as 0, which the entry stores as None (no field).
+    assert parse_project_entry({"id": "p", "name": "p"}).partial_dims is None
+    assert parse_project_entry({"id": "p", "name": "p", "partialDims": 2}).partial_dims == 2

@@ -63,7 +63,6 @@
 .compare-fleettable__staledot { display: none; }
 .compare-fleettable__num { text-align: right; font-variant-numeric: tabular-nums; }
 .compare-fleettable__score { font-size: 13px; }
-.compare-fleettable__score--partial { font-style: italic; }
 .compare-fleettable__warn { color: var(--color-danger); }
 .compare-fleettable__behind { display: block; font-size: 10px; color: var(--color-danger); }
 .compare-fleettable__axis { position: relative; align-self: stretch; }

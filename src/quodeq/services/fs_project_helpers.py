@@ -192,7 +192,7 @@ def build_project_entry(
         files_count=card.files,
         latest_grade=card.grade,
         latest_score=card.score,
-        partial_dims=card.partial_dims,
+        partial_dims=card.partial_dims or None,
         language_stats=read_language_stats(reports_root, entry_name, runs),
         onboarding_completed_at=info.get("onboardingCompletedAt"),
         origin_url=info.get("originUrl"),
