@@ -63,7 +63,7 @@
     "jscpd": "5.4.3",
     "jsdom": "^31.0.0",
     "vite": "8.4.0",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "eslint-plugin-react": {
