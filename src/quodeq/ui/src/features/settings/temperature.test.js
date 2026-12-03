@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTemperature, readTemperature, takesTemperature } from './temperature.js';
+import { formatTemperature, parseTemperature, readTemperature, takesTemperature } from './temperature.js';
 
 test('readTemperature reads plain decimals, a decimal comma as a point, blank as the default', () => {
   const cases = [['0', '0'], ['0.7', '0.7'], [' 2 ', '2'], ['.5', '0.5'], ['0,5', '0.5'], ['0.25', '0.25'], ['0.10', '0.1'], ['', '']];
@@ -26,4 +26,9 @@ test('parseTemperature is a number, or null when blank or not a temperature', ()
 test('only the local model servers take a temperature', () => {
   const takes = ['ollama', 'llamacpp', 'omlx', 'openrouter', 'custom', 'claude'].map(takesTemperature);
   assert.deepEqual(takes, [true, true, true, false, false, false]);
+});
+
+test('formatTemperature writes a recorded temperature as Settings saves it, and nothing for a non-temperature', () => {
+  assert.deepEqual([0, 0.1, 0.25, 2].map(formatTemperature), ['0', '0.1', '0.25', '2']);
+  assert.deepEqual([null, undefined, NaN, 1e-7, '0.1'].map(formatTemperature), [null, null, null, null, null]);
 });

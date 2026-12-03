@@ -1,8 +1,7 @@
 import { t } from '../../../strings/index.js';
 import { LauncherButton, LauncherMenu, LauncherRoot, useLauncherPopover } from '../../../components/launcher/launcherParts.jsx';
 import { countBy } from './runLogModel.js';
-import { originLabel } from '../../../models/runOrigin.js';
-import { FILTER_ALL } from './useRunFilters.js';
+import { FILTER_ALL, RUN_FILTER_VALUES } from './useRunFilters.js';
 
 const MIN_OPTIONS = 2;
 
@@ -35,14 +34,26 @@ function FilterSelect({ label, options, value, onChange }) {
   );
 }
 
-/** Origin and model filters over the full run list; `shown` is how many survive. */
-export default function RunFilters({ rows, origin, model, onOrigin, onModel, shown }) {
-  const labelled = rows.map((r) => ({ origin: originLabel(r.origin), model: r.model }));
+// The filters in the bar, in order, with their labels. Each offers only the
+// values the runs show, and hides itself with fewer than two (so the
+// temperature filter appears only when the runs' temperatures differ).
+const FILTERS = [
+  ['origin', 'history.filterOrigin'],
+  ['model', 'history.filterModel'],
+  ['effort', 'history.filterEffort'],
+  ['temperature', 'history.filterTemperature'],
+];
+
+/** Origin, model, effort and temperature filters over the full run list; `shown` is how many survive. */
+export default function RunFilters({ rows, filters, onChange, shown }) {
+  const labelled = rows.map((r) => Object.fromEntries(FILTERS.map(([key]) => [key, RUN_FILTER_VALUES[key](r)])));
+  const anyOn = FILTERS.some(([key]) => filters[key] !== FILTER_ALL);
   return (
     <div className="rl-filters">
-      <FilterSelect label={t('history.filterOrigin')} options={countBy(labelled, 'origin')} value={origin} onChange={onOrigin} />
-      <FilterSelect label={t('history.filterModel')} options={countBy(labelled, 'model')} value={model} onChange={onModel} />
-      {(origin !== FILTER_ALL || model !== FILTER_ALL) && (
+      {FILTERS.map(([key, label]) => (
+        <FilterSelect key={key} label={t(label)} options={countBy(labelled, key)} value={filters[key]} onChange={(v) => onChange(key, v)} />
+      ))}
+      {anyOn && (
         <span className="rl-filter__count">{t('history.filterCount', { shown, total: rows.length })}</span>
       )}
     </div>

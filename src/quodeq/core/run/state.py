@@ -12,6 +12,7 @@ from typing import Any
 
 from quodeq.core.run.coverage import Coverage
 from quodeq.core.run.origin import RunOrigin
+from quodeq.core.run.queue_wait import QueueWait
 
 SCHEMA_VERSION = 2
 STATUS_FILENAME = "status.json"
@@ -75,6 +76,10 @@ class RunStatus:
     # a reason reads as incomplete; the state on disk stays ``done`` so any
     # build, old or new, treats it as a finished run.
     incomplete_reason: str | None = None
+    # Where the run waits for the model server (core/run/queue_wait.py);
+    # None while it holds the server or was never queued. Written only on a
+    # state that is not terminal.
+    queue_wait: QueueWait | None = None
 
     @classmethod
     def from_status_dict(cls, d: dict[str, Any]) -> "RunStatus":

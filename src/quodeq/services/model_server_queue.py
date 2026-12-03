@@ -7,7 +7,9 @@ times out), ``should_yield`` and ``yield_turn`` are what the analysis asks
 between model calls, and ``release`` hands the server on. A poll that cannot
 read or lock the line is tried again on the next poll; only several failures
 in a row give up, with :class:`ServerQueueUnavailable`. It counts what it
-did in a :class:`QueueStats` for the run's ``settings.json``.
+did in a :class:`QueueStats` for the run's ``settings.json``, and hands each
+change in its place in line to ``LeaseSinks.on_wait`` (None once it holds
+the server again), so the run can show that it is waiting.
 
 The clock is injected, so tests drive waits without sleeping.
 """
@@ -15,6 +17,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Protocol
 
 from quodeq.core.run.server_queue import (
@@ -22,6 +25,7 @@ from quodeq.core.run.server_queue import (
     try_acquire, waited_behind_count,
 )
 from quodeq.core.observability import NULL_LOG, LogSink
+from quodeq.core.run.queue_wait import QueueWait, queue_wait
 from quodeq.core.run.server_queue_policy import QueueOutcome, QueueStats
 from quodeq.shared.clock import utc_now_iso
 
@@ -72,6 +76,14 @@ class SystemClock:
         time.sleep(seconds)
 
 
+@dataclass(frozen=True, slots=True)
+class LeaseSinks:
+    """Where a lease reports: log lines, and each change in its place in line."""
+
+    log: LogSink = NULL_LOG
+    on_wait: Callable[[QueueWait | None], None] | None = None
+
+
 class ServerQueueTimeout(Exception):
     """The run waited longer than its queue timeout and gave up before starting."""
 
@@ -85,7 +97,7 @@ class ServerLease:
 
     def __init__(
         self, store: QueueStore, request: QueueRequest, stats: QueueStats, *,
-        clock: Clock | None = None, poll_s: float = DEFAULT_POLL_S, log: LogSink = NULL_LOG,
+        clock: Clock | None = None, poll_s: float = DEFAULT_POLL_S, sinks: LeaseSinks = LeaseSinks(),
     ) -> None:
         self._store = store
         self._request = request
@@ -94,7 +106,9 @@ class ServerLease:
         self._poll_s = poll_s
         self._held = False
         self._aside: tuple[str, float] | None = None
-        self._log = log
+        self._log = sinks.log
+        self._on_wait = sinks.on_wait
+        self._shown: QueueWait | None = None
 
     @property
     def held(self) -> bool:
@@ -110,6 +124,7 @@ class ServerLease:
         """
         token = self._request.token
         start = self._clock.monotonic()
+        since = self._clock.now_iso()
         last_note = None
         failures = 0
         while True:
@@ -129,6 +144,7 @@ class ServerLease:
             failures = 0
             if state.holder is not None and state.holder.entry.token == token:
                 self._held = True
+                self._show(None)
                 # Taken on the first look: no time in line, only the file lock's.
                 return 0.0 if last_note is None else self._clock.monotonic() - start
             waited = self._clock.monotonic() - start
@@ -139,6 +155,7 @@ class ServerLease:
                     f"Gave up after waiting {waited:.0f}s for the model server {self._store.key} "
                     f"({describe_wait(state, token)}). Raise --queue-timeout or try again later."
                 )
+            self._show(queue_wait(state, token, server=self._store.key, aside=self._aside is not None, since=since))
             note = describe_wait(state, token)
             if note != last_note:
                 self._log.info(f"{why} for the model server {self._store.key}: {note}")
@@ -146,6 +163,16 @@ class ServerLease:
             if stop is not None and stop():
                 return None
             self._clock.sleep(self._poll_s)
+
+    def _show(self, wait: QueueWait | None) -> None:
+        """Hand a changed place in line to ``on_wait``; a failure there never stops the wait."""
+        if self._on_wait is None or wait == self._shown:
+            return
+        self._shown = wait
+        try:
+            self._on_wait(wait)
+        except (OSError, ValueError) as exc:  # a status.json write; the wait goes on
+            self._log.warning(f"Could not show the model-server wait: {exc}")
 
     def _poll(self, step: Callable[[QueueState], QueueState], failures: int) -> QueueState | None:
         """One look at the line; None when it could not be read or locked this time."""
@@ -237,6 +264,7 @@ class ServerLease:
         """Leave the line, holding or waiting. Safe to call more than once."""
         token = self._request.token
         self._end_aside()  # a run that ends while aside still records the gap
+        self._show(None)
 
         def _leave(state: QueueState) -> QueueState:
             self.stats.waited_behind = max(self.stats.waited_behind, waited_behind_count(state, token))
