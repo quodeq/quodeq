@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ApiProvider } from '../api/ApiContext.jsx';
 import { projectsKeys, sharedKeys } from '../api/queryKeys.js';
@@ -24,6 +24,8 @@ function setup(status, clone) {
 }
 
 describe('useSyncActivity', () => {
+  afterEach(() => { vi.useRealTimers(); });
+
   it('is true while a connect reads projects and false once idle', async () => {
     const reading = { ...base, connect: { state: 'running', phase: SYNC_PHASE.READING, projectsFound: 3 } };
     const { qc, result } = setup(reading);
@@ -55,15 +57,19 @@ describe('useSyncActivity', () => {
   // The strip's poll lives on the Repositories tab only; away from it this
   // observer must see the job end by itself, or the hairline never stops.
   it('polls on its own while a job runs and stops once it is done', async () => {
+    // A fake clock: on the real 10 ms interval, catching the active state before "done" landed was a race.
+    vi.useFakeTimers();
+    const advance = (ms) => act(() => vi.advanceTimersByTimeAsync(ms));
     const reading = { ...base, connect: { state: 'running', phase: SYNC_PHASE.READING, projectsFound: 3 } };
     const done = { ...base, connect: { state: 'done', phase: SYNC_PHASE.DONE, projectsFound: 5 } };
-    // Enough "reading" polls that the first assertion catches the active state before "done" lands.
-    const { api, result } = setup([reading, reading, reading, reading, reading, reading, reading, reading, done]);
-    await waitFor(() => expect(result.current).toBe(true));
-    await waitFor(() => expect(result.current).toBe(false));
+    const { api, result } = setup([reading, reading, done]);
+    await advance(0);
+    expect(result.current).toBe(true);
+    await advance(100);
+    expect(result.current).toBe(false);
     const callsWhenDone = api.getSyncStatus.mock.calls.length;
     expect(callsWhenDone).toBeGreaterThanOrEqual(3);
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await advance(100);
     expect(api.getSyncStatus).toHaveBeenCalledTimes(callsWhenDone);
   });
 });
