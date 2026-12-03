@@ -17,6 +17,7 @@ import {
 } from './liveEvaluationStore.js';
 import { JOB_STATUS } from '../../vocab/jobStatus.js';
 import { DIM_STATE } from '../../vocab/dimState.js';
+import { queueShortName } from '../../models/queueWait.js';
 
 const EvaluationLiveContext = createContext(null);
 
@@ -94,6 +95,8 @@ export function useEvaluationActions() {
 // polling.
 function useTopbarRunProgress(job, isEvaluating) {
   const { data } = useEvaluationProgress(isEvaluating ? job?.jobId : undefined, !isEvaluating);
+  // "waiting" / "paused" while the run waits for the model server, else null.
+  const waiting = queueShortName(job);
   return useMemo(() => {
     if (!isEvaluating) return null;
     const overall = computeOverallProgress(data);
@@ -101,8 +104,9 @@ function useTopbarRunProgress(job, isEvaluating) {
     return {
       dimension: runningDim?.id ? String(runningDim.id).toLowerCase() : null,
       percent: overall.totalFiles > 0 ? overall.overallPct : null,
+      waiting,
     };
-  }, [isEvaluating, data]);
+  }, [isEvaluating, data, waiting]);
 }
 
 // Published after the commit rather than during render: a subscriber that

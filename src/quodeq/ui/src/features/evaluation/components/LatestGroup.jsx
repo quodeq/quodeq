@@ -105,12 +105,15 @@ function PinnedFinding({ row, onUnpin }) {
   );
 }
 
-function TickerState({ isRunning, paused, waiting }) {
+// `waitName` ("waiting", "paused for a manual run") is set while the run
+// waits for the model server: nothing is live, so the dot rests as it does
+// on hover. Hovering still reads "paused", the ticker's own pause.
+function TickerState({ isRunning, paused, waiting, waitName }) {
   if (!isRunning) return null;
-  let label = t('evaluate.tickerLive');
+  let label = waitName ?? t('evaluate.tickerLive');
   if (paused) label = waiting > 0 ? t('evaluate.tickerPausedWaiting', { count: waiting }) : t('evaluate.tickerPaused');
   return (
-    <span className={`vticker-state${paused ? ' vticker-state--paused' : ''}`}>
+    <span className={`vticker-state${paused || waitName ? ' vticker-state--paused' : ''}`}>
       <span className="vlive-footer__dot" aria-hidden="true" />
       {label}
     </span>
@@ -137,7 +140,7 @@ function usePauseOnHover() {
  * tiles already say how many. `passed` (a diff review's checks passed) fills
  * the group while it has nothing to list.
  */
-export default function LatestGroup({ liveViolations, isRunning, open, onToggle, passed = null }) {
+export default function LatestGroup({ liveViolations, isRunning, waitName = null, open, onToggle, passed = null }) {
   const [paused, hoverHandlers] = usePauseOnHover();
   const [pins, setPins] = useState([]);
   const latest = useMemo(() => latestFindings(liveViolations), [liveViolations]);
@@ -156,7 +159,7 @@ export default function LatestGroup({ liveViolations, isRunning, open, onToggle,
       <button type="button" className="vlive-dimension-label" onClick={onToggle} aria-expanded={open}>
         <span className={`vlive-dimension-caret${open ? ' vlive-dimension-caret--open' : ''}`} aria-hidden="true">▸</span>
         <span className="vlive-dimension-name">{t('evaluate.latestFindings')}</span>
-        <TickerState isRunning={isRunning} paused={paused} waiting={total - shownTotalRef.current} />
+        <TickerState isRunning={isRunning} paused={paused} waiting={total - shownTotalRef.current} waitName={waitName} />
       </button>
       {/* Hidden with the group, back when it opens again. */}
       {open && pins.length > 0 && (

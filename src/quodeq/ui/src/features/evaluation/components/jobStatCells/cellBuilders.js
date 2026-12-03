@@ -123,12 +123,14 @@ function buildRunningCells(inputs) {
       // single ellipsized line, and "analyzing · dimension 3 / 4" doesn't fit
       // a quarter-width card — it truncated to "analyzing · dimen…", hiding
       // the only part that carries information. The hint wraps, so it can.
-      label: 'analyzing',
+      // A run waiting for the model server is not analyzing: the label
+      // says so ("waiting", "paused") and the tile drops its accent.
+      label: inputs.queueName ?? 'analyzing',
       value: dc?.current ?? '—',
       hint: dc
         ? `dim ${dc.index}/${dc.count}${dc.next ? ` · next: ${dc.next}` : ''}`
         : HINT_PREPARING,
-      tone: CELL_TONE.ACCENT,
+      tone: inputs.queueName ? CELL_TONE.DEFAULT : CELL_TONE.ACCENT,
     },
     {
       label: t('evaluate.filesThisRun'),
@@ -156,6 +158,7 @@ function buildRunningCells(inputs) {
  * @param {number} [inputs.carriedCount] — carried-forward findings the live-feed preference hid
  * @param {string|null} [inputs.exitReason] — job.exitReason; time-limit reasons soften the status cell
  * @param {object|null} [inputs.dimCycle] — from buildDimensionCycle (running only)
+ * @param {string|null} [inputs.queueName] — from queueShortName: the running run waits for the model server
  * @param {object} [inputs.sevCounts] — from sumSeverities (running only)
  * @param {string|null} [inputs.scanMode] — from deriveScanMode (running only)
  * @param {number} [inputs.dimsDone] — dimensions finished (done only)
