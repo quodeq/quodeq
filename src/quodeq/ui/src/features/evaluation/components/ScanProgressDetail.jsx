@@ -3,6 +3,7 @@ import { copyToClipboard } from '../../../utils/clipboard.js';
 import DimRow from './DimRow.jsx';
 import { SHORT_SHA } from '../externalRun.js';
 import { t, LOCALE } from '../../../strings/index.js';
+import { queueWaitOf } from '../../../models/queueWait.js';
 
 
 // "17:36" in the viewer's clock; null for a missing or unreadable time.
@@ -81,6 +82,7 @@ function RepositoryBlock({ progress }) {
  */
 export default function ScanProgressDetail({ job, progress, id }) {
   const dims = progress?.dimensions || [];
+  const waiting = Boolean(queueWaitOf(job));
   return (
     <div className="scan-progress__expanded" id={id}>
       <div className="scan-progress__expanded-label">{t('evaluate.detailRun')}</div>
@@ -88,7 +90,7 @@ export default function ScanProgressDetail({ job, progress, id }) {
       <div className="scan-progress__expanded-label">{t('evaluate.detailRepository')}</div>
       <RepositoryBlock progress={progress} />
       {dims.length > 0 && <div className="scan-progress__expanded-label">{t('evaluate.perDimension')}</div>}
-      {dims.map((d) => <DimRow key={d.id} dim={d} />)}
+      {dims.map((d) => <DimRow key={d.id} dim={d} waiting={waiting} />)}
     </div>
   );
 }

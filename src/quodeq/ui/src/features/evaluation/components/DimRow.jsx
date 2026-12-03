@@ -81,17 +81,18 @@ function DimMetaRunning({ dim, reasonBadge }) {
 // Backend `done` is the source of truth — count drift shouldn't make a
 // green dimension look red. A dimension that ran out of time is the
 // exception: its bar shows how far it got, in the partial colour.
-function barLook(dim, taken, total) {
+function barLook(dim, taken, total, waiting) {
   const isDone = dim.state === DIM_STATE.DONE;
   if (isDone && isTimeLimitExit(dim.exitReason)) {
     return { p: pct(taken, total), dotClass: ' scan-progress__dim-dot--partial', fillClass: 'scan-progress__bar-fill--partial' };
   }
   if (isDone) return { p: PERCENT, dotClass: ' scan-progress__dim-dot--done', fillClass: 'scan-progress__bar-fill--done' };
-  const running = dim.state === DIM_STATE.RUNNING;
+  // A run waiting for the model server leaves its dot still.
+  const running = dim.state === DIM_STATE.RUNNING && !waiting;
   return { p: pct(taken, total), dotClass: running ? ' scan-progress__dim-dot--running' : '', fillClass: '' };
 }
 
-export default function DimRow({ dim }) {
+export default function DimRow({ dim, waiting = false }) {
   const taken = dim.files?.taken ?? 0;
   const isPending = dim.state === DIM_STATE.PENDING;
   const total = dim.files?.total ?? 0;
@@ -100,7 +101,7 @@ export default function DimRow({ dim }) {
     ? <> · <span className="scan-progress__dim-reason">{reasonLabel}</span></>
     : null;
   const isDone = dim.state === DIM_STATE.DONE;
-  const { p, dotClass, fillClass } = barLook(dim, taken, total);
+  const { p, dotClass, fillClass } = barLook(dim, taken, total, waiting);
 
   const meta = isPending
     ? <DimMetaPending reasonBadge={reasonBadge} />

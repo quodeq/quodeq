@@ -16,8 +16,9 @@ export function TopBarRunChip({ onEvaluate, evaluating, runProgress }) {
       onClick={onEvaluate}
       title={t('common.viewRunningEvaluation')}
     >
-      <span className="topbar-run-chip__dot" aria-hidden="true" />
-      <span className="topbar-run-chip__dim">{runProgress?.dimension || 'evaluating…'}</span>
+      {/* A run waiting for the model server shows no pulsing dot and says so. */}
+      {!runProgress?.waiting && <span className="topbar-run-chip__dot" aria-hidden="true" />}
+      <span className="topbar-run-chip__dim">{runProgress?.waiting || runProgress?.dimension || 'evaluating…'}</span>
       {runProgress?.percent != null && (
         <>
           <span className="topbar-run-chip__bar" aria-hidden="true">
