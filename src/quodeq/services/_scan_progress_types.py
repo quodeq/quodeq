@@ -101,3 +101,6 @@ class ScanProgress:
     # The run's file counts summed over its dimensions, from status.json once
     # the run has ended (see core/run/coverage.py).
     coverage: CoverageProgress | None = None
+    # Why a done run left files unread (core/run/completeness.py);
+    # None when it read every file, and for every other state.
+    incomplete_reason: str | None = None

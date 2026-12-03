@@ -147,6 +147,12 @@ _.dampening_multiplier  # core/types/scoring.py: PrincipleScore field; read by n
 _.dateISO  # services/dashboard_trend.py: TrendEntry field; read by name through serialization or a dict key (212 refs).
 _.dateLabel  # services/dashboard_trend.py: TrendEntry field; read by name through serialization or a dict key (239 refs).
 _.deductions  # core/types/scoring.py: PrincipleScore field; read by name through serialization or a dict key (21 refs).
+_.filesTotal  # core/types/trend.py: CoveragePayload field; written by name in core/run/completeness.completeness_wire.
+_.filesRead  # core/types/trend.py: CoveragePayload field; written by name in core/run/completeness.completeness_wire.
+_.filesFailed  # core/types/trend.py: CoveragePayload field; written by name in core/run/completeness.completeness_wire.
+_.filesNotReached  # core/types/trend.py: CoveragePayload field; written by name in core/run/completeness.completeness_wire.
+_.filesExcluded  # core/types/trend.py: CoveragePayload field; written by name in core/run/completeness.completeness_wire.
+_.incompleteReason  # core/types/trend.py: RunInfoPayload field; written by name in core/run/completeness.completeness_wire.
 _.dimensionDetails  # services/dashboard_trend.py: TrendEntry field; read by name through serialization or a dict key (70 refs).
 _.dimensionsCount  # services/dashboard_trend.py: TrendEntry field; read by name through serialization or a dict key (41 refs).
 _.estimate_reason  # services/_scan_progress_types.py: _DimProgress field; read by name through serialization or a dict key (3 refs).

@@ -97,6 +97,7 @@ def _scan_progress(
         exit_reason=ctx.status.get("exit_reason"),
         dimensions=dimensions,
         coverage=CoverageProgress.from_record(ctx.status.get("coverage")),
+        incomplete_reason=ctx.status.get("incomplete_reason"),
     )
 
 

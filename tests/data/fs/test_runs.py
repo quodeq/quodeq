@@ -7,7 +7,7 @@ from quodeq.core.run.state import RunState
 
 
 # ---------------------------------------------------------------------------
-# #144 — _read_run_status must not raise when status.json parses to a non-dict
+# #144 — read_run_status must not raise when status.json parses to a non-dict
 # ---------------------------------------------------------------------------
 
 class TestReadRunStatusNonDict:

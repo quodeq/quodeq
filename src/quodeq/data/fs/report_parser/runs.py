@@ -28,7 +28,9 @@ from quodeq.data.fs.report_parser._repository import (
 )
 from quodeq.data.fs.report_parser._run_info import (
     RunInfo as RunInfo,
+    incomplete_detail,
     parse_run_date,
+    read_run_status,
     safe_read_dir as safe_read_dir,
 )
 from quodeq.data.fs.report_parser.run_dates import remember_run_dates, remembered_run_dates
@@ -205,24 +207,7 @@ def _report_dimensions(run_dir: Path, evidence_map: dict) -> list[DimensionResul
     return dimensions
 
 
-def _read_run_status(run_dir: Path) -> str | None:
-    """Read state from status.json if present. Returns the state string or None."""
-    import json as _json  # noqa: PLC0415
-    status_path = run_dir / "status.json"
-    if not status_path.is_file():
-        return None
-    try:
-        with status_path.open("r", encoding="utf-8") as fp:
-            data = _json.load(fp)
-    except (OSError, ValueError):
-        return None
-    if not isinstance(data, dict):
-        return None
-    state = data.get("state")
-    return state if isinstance(state, str) else None
-
-
-def _run_status_for_entry(project_dir: Path, run_dir: Path, entry_name: str) -> RunState:
+def _run_status_for_entry(project_dir: Path, raw: dict | None, entry_name: str) -> RunState:
     """Status precedence for one run dir entry:
 
     1. status.json state is terminal -> honor it, even over a still-live
@@ -231,8 +216,8 @@ def _run_status_for_entry(project_dir: Path, run_dir: Path, entry_name: str) -> 
     2. Live process holding the PID -> RUNNING.
     3. Otherwise -> DONE (historical, crashed, pre-.pid-era runs).
     """
-    raw_state = _read_run_status(run_dir)
-    if raw_state:
+    raw_state = raw.get("state") if raw else None
+    if isinstance(raw_state, str) and raw_state:
         try:
             state = parse_run_state(raw_state)
         except ValueError:
@@ -275,7 +260,8 @@ def list_runs(reports_root: Path, project: str, *, limit: int = _DEFAULT_RUN_LIM
             or (run_dir / "status.json").is_file()
         if not is_run:
             continue
-        status = _run_status_for_entry(project_dir, run_dir, entry.name)
+        raw_status = read_run_status(run_dir)
+        status = _run_status_for_entry(project_dir, raw_status, entry.name)
         cached = index_dates.get(entry.name)
         if cached is not None:
             date_iso, date_label = cached
@@ -286,7 +272,10 @@ def list_runs(reports_root: Path, project: str, *, limit: int = _DEFAULT_RUN_LIM
             # remembered as undated once it has finished.
             if date_iso is not None or status in TERMINAL_STATES:
                 parsed[entry.name] = (date_iso, date_label)
-        run_infos.append(RunInfo(run_id=entry.name, date_iso=date_iso, date_label=date_label, status=status))
+        run_infos.append(RunInfo(
+            run_id=entry.name, date_iso=date_iso, date_label=date_label, status=status,
+            **incomplete_detail(status, raw_status),
+        ))
     remember_run_dates(project, parsed)
     run_infos.sort(key=lambda r: (r.date_iso or "", r.run_id), reverse=True)
     if limit > 0:

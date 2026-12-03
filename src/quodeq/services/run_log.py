@@ -64,6 +64,10 @@ class _Scored:
     dims: tuple[str, ...]
 
 
+# Keys an entry carries only for an incomplete run (core/run/completeness).
+_COMPLETENESS_KEYS = ("incompleteReason", "coverage")
+
+
 def _majors_only(row: dict[str, Any]) -> int:
     """The trend counts critical and major together; the run log's ``majors`` is majors alone."""
     return max(0, (row.get("majors") or 0) - (row.get("critical") or 0))
@@ -186,6 +190,8 @@ def _entry(
         **_meta_fields(snap),
         "dims": list(scored.dims),
         "partial": scored.partial,
+        # An incomplete run's file analyses and why it left some unread.
+        **{k: e[k] for k in _COMPLETENESS_KEYS if k in e},
         "score": e.get("runNumericAverage"), "grade": e.get("runOverallGrade"),
         "open": e.get("violations"), "critical": e.get("critical"), "majors": _majors_only(e),
         "dimensionDetails": [_detail(d) for d in e.get("dimensionDetails") or []],

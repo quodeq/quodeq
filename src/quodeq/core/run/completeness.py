@@ -11,6 +11,7 @@ reason the lifecycle recorded.
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Any
 
 from quodeq.core.run.coverage import Coverage
 from quodeq.core.run.exit_reason import DEADLINE_EXIT_REASONS, ExitReason
@@ -22,6 +23,12 @@ from quodeq.core.run.exit_reason import DEADLINE_EXIT_REASONS, ExitReason
 _STOP_EXIT_REASONS: frozenset[str] = frozenset({
     ExitReason.FAILURE_STREAK, ExitReason.CANCELLED, "incomplete_dimensions",
 })
+
+
+# The word a finished run's log stream ends on when the run is incomplete,
+# in place of ``done`` (api/_log_tail_helpers.stream_terminal_state). Not a
+# run state: on disk the run stays ``done``.
+INCOMPLETE_END = "incomplete"
 
 
 class IncompleteReason(StrEnum):
@@ -48,3 +55,23 @@ def incomplete_reason(coverage: Coverage | None, exit_reason: str | None) -> Inc
         return IncompleteReason.STOPPED
     return IncompleteReason.FAILURES
 
+
+def completeness_wire(coverage: Coverage | None, reason: str | None) -> dict[str, Any]:
+    """The ``coverage`` and ``incompleteReason`` keys an API row of an incomplete run carries.
+
+    Empty for a run that is not incomplete (*reason* None), so a complete
+    run's payload stays exactly as it was. Counts are file analyses (files
+    x dimensions), the same unit as ``status.json``.
+    """
+    if reason is None:
+        return {}
+    out: dict[str, Any] = {"incompleteReason": reason}
+    if coverage is not None:
+        out["coverage"] = {
+            "filesTotal": coverage.files_total,
+            "filesRead": coverage.files_read,
+            "filesFailed": coverage.files_failed,
+            "filesNotReached": coverage.files_not_reached,
+            "filesExcluded": coverage.files_excluded,
+        }
+    return out
