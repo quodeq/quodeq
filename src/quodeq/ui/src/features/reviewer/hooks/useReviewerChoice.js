@@ -36,13 +36,14 @@ export function orderReviewers(detected) {
 }
 
 /**
- * One provider's model and effort: what the user picked here, else what
- * Settings stored, else (model only) the catalog's default entry.
+ * One provider's model, effort and temperature: what the user picked here,
+ * else what Settings stored, else (model only) the catalog's default entry.
  */
 export function resolveChoice({ stored, picked, catalog }) {
   return {
     model: picked?.model !== undefined ? picked.model : initialModel({ stored: stored?.model, catalog }),
     effort: picked?.effort !== undefined ? picked.effort : (stored?.effort || ''),
+    temperature: picked?.temperature !== undefined ? picked.temperature : (stored?.temperature || ''),
   };
 }
 
@@ -53,7 +54,7 @@ function effortFor(catalog, model, effort, staticLevels) {
 
 /**
  * A reviewer being chosen among `providers` (server ids): which one, with
- * which model and effort. Starts on `initial` when it is listed, else the
+ * which model, effort and temperature. Starts on `initial` when it is listed, else the
  * first. Picks survive switching provider and back; nothing is stored until
  * `save` writes the selected one under the keys Settings reads. `changed`
  * says the user made an explicit pick here (selected a provider, or changed
@@ -74,7 +75,8 @@ export function useReviewerDraft({ providers, initial = null, storage }) {
   const { data: catalog } = useClientModels(providerId);
 
   const choiceFor = (id, providerCatalog) => resolveChoice({ stored: stored[id], picked: picks[id], catalog: providerCatalog });
-  const { model, effort: picked } = providerId ? choiceFor(providerId, catalog) : { model: null, effort: '' };
+  const { model, effort: picked, temperature } = providerId
+    ? choiceFor(providerId, catalog) : { model: null, effort: '', temperature: '' };
   const { levels, perModel, fromModel, settled } = useEffortLevelsFor(providerId, model);
   // As the Settings effort row: a model server's levels are only known once
   // it lists the model's own, so the pick stands until then and only a level
@@ -82,13 +84,14 @@ export function useReviewerDraft({ providers, initial = null, storage }) {
   const effort = perModel && fromModel && picked && !levels.includes(picked) ? '' : picked;
   const pick = (patch) => {
     setTouched(true);
-    setPicks((prev) => ({ ...prev, [providerId]: { model, effort, ...prev[providerId], ...patch } }));
+    setPicks((prev) => ({ ...prev, [providerId]: { model, effort, temperature, ...prev[providerId], ...patch } }));
   };
 
   return {
     providerId,
     model,
     effort,
+    temperature,
     catalog,
     choiceFor,
     select: (id) => {
@@ -102,9 +105,10 @@ export function useReviewerDraft({ providers, initial = null, storage }) {
       model: next, effort: perModel || !settled ? picked : effortFor(catalog, next, effort, levels),
     }),
     setEffort: (next) => pick({ effort: next }),
+    setTemperature: (next) => pick({ temperature: next }),
     ready: Boolean(providerId && model),
     changed: touched,
-    save: () => writeReviewerChoice({ providerId, model, effort }, storage),
+    save: () => writeReviewerChoice({ providerId, model, effort, temperature }, storage),
   };
 }
 

@@ -2,16 +2,17 @@ import { ACTIVE_PROVIDER_KEY, providerKey, PROVIDER_SETTING_KEY } from '../../co
 import { readString, removeKey, writeString } from '../../adapters/storage.js';
 
 /**
- * Read the model and effort saved for a provider. Settings writes the same
- * keys; an empty effort means "Default".
+ * Read the model, effort and temperature saved for a provider. Settings
+ * writes the same keys; an empty effort or temperature means the default.
  *
- * @returns {{providerId: string, model: string|null, effort: string}}
+ * @returns {{providerId: string, model: string|null, effort: string, temperature: string}}
  */
 export function readReviewerChoice(providerId, storage) {
   return {
     providerId,
     model: readString(providerKey(providerId, PROVIDER_SETTING_KEY.MODEL), null, storage),
     effort: readString(providerKey(providerId, PROVIDER_SETTING_KEY.EFFORT), '', storage),
+    temperature: readString(providerKey(providerId, PROVIDER_SETTING_KEY.TEMPERATURE), '', storage),
   };
 }
 
@@ -22,10 +23,11 @@ function writeOrClear(key, value, storage) {
 }
 
 /** Persist the chosen reviewer under the keys Settings reads. */
-export function writeReviewerChoice({ providerId, model, effort }, storage) {
+export function writeReviewerChoice({ providerId, model, effort, temperature }, storage) {
   writeString(ACTIVE_PROVIDER_KEY, providerId, storage);
   writeOrClear(providerKey(providerId, PROVIDER_SETTING_KEY.MODEL), model, storage);
   writeOrClear(providerKey(providerId, PROVIDER_SETTING_KEY.EFFORT), effort, storage);
+  writeOrClear(providerKey(providerId, PROVIDER_SETTING_KEY.TEMPERATURE), temperature, storage);
 }
 
 /** The id of the catalog entry flagged `isDefault`, or null. */

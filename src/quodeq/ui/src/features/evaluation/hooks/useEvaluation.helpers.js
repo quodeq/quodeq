@@ -6,6 +6,7 @@
  */
 import { ACTIVE_PROVIDER_KEY, PROVIDER_SETTING_KEY, providerKey } from "../../../constants.js";
 import { resolveProviderSettings } from "../../../utils/effectiveProviderSettings.js";
+import { parseTemperature, takesTemperature } from "../../settings/temperature.js";
 import { t } from "../../../strings/index.js";
 import { STREAM_STATE } from "./runEventSourceRegistry.js";
 
@@ -78,5 +79,10 @@ export function preparePayload(payload, storage = localStorage) {
   // Blank means the CLI's own default: send nothing rather than a level.
   const effort = get(PROVIDER_SETTING_KEY.EFFORT);
   if (effort) result.aiEffort = effort;
+  // Local model servers only; blank means the default: send nothing. A
+  // stored value that is not a temperature goes as stored, so the server
+  // refuses it instead of the run quietly using the default.
+  const stored = takesTemperature(provider) ? get(PROVIDER_SETTING_KEY.TEMPERATURE) : null;
+  if (stored) result.aiTemperature = parseTemperature(stored) ?? stored;
   return result;
 }

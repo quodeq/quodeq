@@ -147,6 +147,28 @@ describe('ModelPopover on Evaluate', () => {
     expect(localStorage.getItem('cc-ollama-effort') || '').toBe('');
   });
 
+  it('a local provider takes a temperature, saved with the choice', async () => {
+    localStorage.setItem('cc-ollama-model', 'qwen3:8b');
+    setup({ getProviderConfigs: vi.fn().mockResolvedValue({ ollama: { type: 'api' }, claude: { type: 'cli' } }) });
+    await openPopover();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Ollama' }));
+    const input = await screen.findByLabelText('Temperature');
+    expect(input.closest('label')).toHaveTextContent('Temperature');
+    fireEvent.change(input, { target: { value: '0.4' } });
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole('button', { name: 'use qwen3:8b' }));
+    expect(localStorage.getItem('cc-ollama-temperature')).toBe('0.4');
+  });
+
+  it('a CLI provider shows no temperature', async () => {
+    setup({ getProviderConfigs: vi.fn().mockResolvedValue({ ollama: { type: 'api' }, claude: { type: 'cli' } }) });
+    await openPopover();
+    fireEvent.click(await screen.findByRole('tab', { name: 'Ollama' }));
+    await screen.findByLabelText('Temperature');
+    fireEvent.click(screen.getByRole('tab', { name: 'Claude Code' }));
+    await waitFor(() => expect(screen.queryByLabelText('Temperature')).toBeNull());
+  });
+
   it('popover never starts a scan', async () => {
     const { onStart } = setup();
     await openPopover();
