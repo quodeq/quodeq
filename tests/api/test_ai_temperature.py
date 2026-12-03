@@ -5,15 +5,38 @@ from __future__ import annotations
 
 from http import HTTPStatus
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
+from quodeq.analysis.cache import model_id_from
+from quodeq.analysis.runner import AnalysisOptions
 from quodeq.api.app import create_app
 from quodeq.cli_evaluation import ResolvedInputs, build_run_config
 from quodeq.cli_parser import build_parser
 from quodeq.services.base import ActionProvider, EvaluationOptions
 from quodeq.services.filesystem import FilesystemActionProvider
+
+
+class TestTemperatureInCacheKey:
+    def _model_id(self, **options) -> str:
+        return model_id_from(SimpleNamespace(options=AnalysisOptions(ai_model="gemma", **options)))
+
+    @pytest.mark.parametrize("temperature", [None, 0.1])
+    def test_default_temperature_keeps_existing_keys(self, temperature) -> None:
+        assert self._model_id(ai_temperature=temperature) == "gemma"
+        assert self._model_id(ai_effort="low", ai_temperature=temperature) == "gemma@low"
+
+    def test_negative_zero_shares_the_key_of_zero(self) -> None:
+        assert self._model_id(ai_temperature=-0.0) == self._model_id(ai_temperature=0.0) == "gemma temp=0"
+
+    def test_another_temperature_suffixes_the_model_id(self) -> None:
+        assert self._model_id(ai_temperature=0.7) == "gemma temp=0.7"
+        assert self._model_id(ai_effort="low", ai_temperature=0.0) == "gemma@low temp=0"
+
+    def test_each_temperature_gets_its_own_key(self) -> None:
+        assert self._model_id(ai_temperature=0.2) != self._model_id(ai_temperature=0.3)
 
 
 @pytest.mark.parametrize(("env", "expected"), [({"AI_TEMPERATURE": "0.4"}, 0.4), ({}, None)])

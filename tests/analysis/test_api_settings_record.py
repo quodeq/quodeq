@@ -17,7 +17,15 @@ def test_local_call_records_the_default_output_cap_and_thinking_off():
     settings = call_settings(ApiRunnerConfig(model="gemma", api_base=_LOCAL), env={})
     assert (settings["max_tokens"], settings["reasoning_effort"], settings["enable_thinking"]) == (8192, "none", False)
     assert (settings["temperature"], settings["read_timeout_s"]) == (0.1, 500.0)
-    assert settings["sources"] == {"max_tokens": "default", "read_timeout_s": "default", "context_size": "default"}
+    assert settings["sources"] == {
+        "temperature": "default", "max_tokens": "default", "read_timeout_s": "default", "context_size": "default",
+    }
+
+
+def test_a_temperature_the_run_set_is_recorded_as_sent_and_marked_env():
+    config = ApiRunnerConfig(model="gemma", api_base=_LOCAL, temperature=0.7)
+    settings = call_settings(config, env={"AI_TEMPERATURE": "0.7"})
+    assert (settings["temperature"], settings["sources"]["temperature"]) == (0.7, "env")
 
 
 def test_env_overrides_are_resolved_and_marked_as_env():
@@ -51,3 +59,9 @@ def test_record_without_a_run_dir_writes_nothing(tmp_path):
     cfg = SimpleNamespace(run_config=None, dimension="security", context_size=0)
     record_call_settings(cfg, ApiRunnerConfig(model="gemma", api_base=_LOCAL), env={})
     assert list(tmp_path.iterdir()) == []
+
+
+def test_the_call_default_is_the_run_default():
+    """ApiRunnerConfig's own default and the run's default name one temperature."""
+    from quodeq.core.run.temperature import DEFAULT_TEMPERATURE
+    assert ApiRunnerConfig(model="gemma", api_base=_LOCAL).temperature == DEFAULT_TEMPERATURE

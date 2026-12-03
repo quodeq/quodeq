@@ -13,7 +13,7 @@ from quodeq.analysis._api_call import ApiRunnerConfig, request_shape
 from quodeq.analysis._api_standards_text import api_prompt_char_budget
 from quodeq.analysis._config import AnalysisConfig
 from quodeq.config.analysis_env import (
-    api_read_timeout_override, context_size_override, max_output_tokens_override,
+    ai_temperature, api_read_timeout_override, context_size_override, max_output_tokens_override,
 )
 from quodeq.core.run.settings import redact_api_base, value_source
 from quodeq.data.fs.run_settings_store import record_api_settings
@@ -53,6 +53,7 @@ def call_settings(
         "truncated_retry": TRUNCATED_RETRY if adaptive_thinking else TRUNCATED_RETRY_PINNED,
         "finding_repair": api_config.repair_enabled,
         "sources": {
+            "temperature": value_source(flag=False, env=ai_temperature(env) is not None),
             "max_tokens": value_source(flag=False, env=max_output_tokens_override(env) is not None),
             "read_timeout_s": value_source(flag=False, env=api_read_timeout_override(env) is not None),
             "context_size": value_source(flag=False, env=context_size_override(env) is not None),

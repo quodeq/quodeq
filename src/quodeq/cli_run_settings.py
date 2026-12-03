@@ -1,7 +1,7 @@
 """Write the run-level part of ``settings.json`` when an evaluation starts.
 
 What the run was set up with after flags, environment and defaults were
-resolved: provider, model, effort, pool size, time limit, the strict exit
+resolved: provider, model, effort, temperature, pool size, time limit, the strict exit
 code and the quodeq version. What each model call sends is added later by
 the analysis layer (``analysis/api_call_settings``), once the calls exist.
 """
@@ -19,6 +19,7 @@ from quodeq._cli_env import ENV_REQUIRE_COMPLETE, cli_environ, resolve_require_c
 from quodeq.analysis.effort import run_model_levels
 from quodeq.analysis.runner import RunConfig
 from quodeq.core.run.settings import value_source
+from quodeq.core.run.temperature import DEFAULT_TEMPERATURE, takes_temperature
 from quodeq.data.fs.run_settings_store import write_run_settings
 from quodeq.llm_bridge.thinking_levels import model_thinking_values
 from quodeq.shared.constants import DEFAULT_TIME_LIMIT
@@ -27,6 +28,7 @@ _logger = logging.getLogger(__name__)
 
 _ENV_TIME_LIMIT = ("QUODEQ_TIME_LIMIT", "QUODEQ_POOL_BUDGET")
 _ENV_EFFORT = "AI_EFFORT"
+_ENV_TEMPERATURE = "AI_TEMPERATURE"
 _ENV_MODEL = "AI_MODEL"
 _N_SUBAGENTS_FLAGS = ("--n-subagents", "--max-subagents")
 
@@ -34,6 +36,15 @@ _N_SUBAGENTS_FLAGS = ("--n-subagents", "--max-subagents")
 def _flag_given(argv: Sequence[str], names: Sequence[str]) -> bool:
     """True when one of *names* is on the command line, as ``--x v`` or ``--x=v``."""
     return any(a in names or a.split("=", 1)[0] in names for a in argv)
+
+
+def _run_temperature(provider: str | None, temperature: float | None) -> float | None:
+    """The temperature the run's calls go out with: the one set, else the
+    default, for a provider that takes one; None for any other (a CLI agent
+    picks its own, and quodeq sends nothing)."""
+    if not takes_temperature(provider):
+        return None
+    return DEFAULT_TEMPERATURE if temperature is None else temperature
 
 
 def run_settings(
@@ -51,6 +62,7 @@ def run_settings(
         "model": opts.ai_model or model,
         "subagent_model": opts.subagent_model,
         "effort": opts.ai_effort,
+        "temperature": _run_temperature(provider, opts.ai_temperature),
         "n_subagents": opts.max_subagents,
         # None means no limit was chosen: the default applies and the pool
         # may widen it (each widening lands in status.json's deadline_at).
@@ -66,6 +78,7 @@ def run_settings(
     sources = {
         "model": value_source(flag=False, env=bool(environ.get(_ENV_MODEL))),
         "effort": value_source(flag=False, env=bool(environ.get(_ENV_EFFORT))),
+        "temperature": value_source(flag=False, env=bool(environ.get(_ENV_TEMPERATURE, "").strip())),
         "n_subagents": value_source(flag=_flag_given(argv, _N_SUBAGENTS_FLAGS), env=False),
         "time_limit_s": value_source(
             flag=getattr(args, "pool_budget", None) is not None,
