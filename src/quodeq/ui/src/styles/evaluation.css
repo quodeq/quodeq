@@ -3077,6 +3077,19 @@ button.eval-provider-badge--clickable:focus-visible {
 .reviewer-fields__effort {
   flex: 0 1 auto;
 }
+.reviewer-fields__temperature {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--term-space-2);
+}
+.reviewer-fields__temperature .settings-model-input {
+  width: 6em;
+}
+.reviewer-fields__label {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
 
 /* ── Detected-files line (setup card) ── */
 .eval-detected-line {

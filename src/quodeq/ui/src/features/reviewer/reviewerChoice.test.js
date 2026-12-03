@@ -40,6 +40,14 @@ test('writeReviewerChoice clears an empty effort and a missing model', () => {
 
 test('readReviewerChoice reads back what was stored', () => {
   const s = fake({ 'cc-claude-model': 'opus', 'cc-claude-effort': 'low' });
-  assert.deepEqual(readReviewerChoice('claude', s), { providerId: 'claude', model: 'opus', effort: 'low' });
-  assert.deepEqual(readReviewerChoice('codex', fake()), { providerId: 'codex', model: null, effort: '' });
+  assert.deepEqual(readReviewerChoice('claude', s), { providerId: 'claude', model: 'opus', effort: 'low', temperature: '' });
+  assert.deepEqual(readReviewerChoice('codex', fake()), { providerId: 'codex', model: null, effort: '', temperature: '' });
+});
+
+test('the temperature round-trips, and an empty one clears its key', () => {
+  const s = fake();
+  writeReviewerChoice({ providerId: 'ollama', model: 'qwen3', effort: '', temperature: '0.7' }, s);
+  assert.equal(readReviewerChoice('ollama', s).temperature, '0.7');
+  writeReviewerChoice({ providerId: 'ollama', model: 'qwen3', effort: '', temperature: '' }, s);
+  assert.equal(s.getItem('cc-ollama-temperature'), null);
 });

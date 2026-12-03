@@ -21,3 +21,28 @@ it('leaves effort out when none is stored, so the CLI keeps its default', () => 
   const storage = storageOf([['cc-active-provider', 'claude'], ['cc-claude-model', 'sonnet']]);
   expect(preparePayload({ projectPath: '/p' }, storage)).not.toHaveProperty('aiEffort');
 });
+
+it('sends the stored temperature as a number', () => {
+  const storage = storageOf([['cc-active-provider', 'ollama'], ['cc-ollama-model', 'qwen3'], ['cc-ollama-temperature', '0.7']]);
+  expect(preparePayload({ projectPath: '/p' }, storage)).toEqual(expect.objectContaining({ aiTemperature: 0.7 }));
+});
+
+it('sends a temperature of 0, which is not the default', () => {
+  const storage = storageOf([['cc-active-provider', 'ollama'], ['cc-ollama-model', 'qwen3'], ['cc-ollama-temperature', '0']]);
+  expect(preparePayload({ projectPath: '/p' }, storage)).toEqual(expect.objectContaining({ aiTemperature: 0 }));
+});
+
+it('leaves temperature out when none is stored, so calls keep the default', () => {
+  const storage = storageOf([['cc-active-provider', 'ollama'], ['cc-ollama-model', 'qwen3']]);
+  expect(preparePayload({ projectPath: '/p' }, storage)).not.toHaveProperty('aiTemperature');
+});
+
+it('sends no temperature for a provider that is not a local model server', () => {
+  const storage = storageOf([['cc-active-provider', 'openrouter'], ['cc-openrouter-model', 'm'], ['cc-openrouter-temperature', '0.7']]);
+  expect(preparePayload({ projectPath: '/p' }, storage)).not.toHaveProperty('aiTemperature');
+});
+
+it('sends a stored value that is not a temperature as stored, for the server to refuse', () => {
+  const storage = storageOf([['cc-active-provider', 'ollama'], ['cc-ollama-model', 'qwen3'], ['cc-ollama-temperature', '5']]);
+  expect(preparePayload({ projectPath: '/p' }, storage)).toEqual(expect.objectContaining({ aiTemperature: '5' }));
+});

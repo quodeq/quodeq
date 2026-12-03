@@ -71,7 +71,8 @@ function ModelPopoverPanel({ anchorRef, onClose, onOpenSettings }) {
       {draft.providerId && (
         <ReviewerFields
           key={draft.providerId} providerId={draft.providerId} model={draft.model} effort={draft.effort}
-          onModel={draft.setModel} onEffort={draft.setEffort}
+          temperature={draft.temperature}
+          onModel={draft.setModel} onEffort={draft.setEffort} onTemperature={draft.setTemperature}
         />
       )}
       <div className="eval-model-popover__footer">
@@ -88,7 +89,7 @@ function ModelPopoverPanel({ anchorRef, onClose, onOpenSettings }) {
 
 /**
  * The Evaluate card's model picker: provider pills (uninstalled ones
- * disabled), then that provider's model and effort. A local draft; nothing
+ * disabled), then that provider's model, effort and (local model servers) temperature. A local draft; nothing
  * is stored until "use", and it never starts a scan. Esc or a press outside
  * closes it. `anchorRef` is the model cell it hangs under, right-aligned.
  */
