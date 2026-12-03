@@ -49,7 +49,7 @@ def test_diff_mode_dry_run_produces_evidence_no_evaluation(tmp_path: Path) -> No
             "--dry-run",
             "--output", str(output),
         ),
-        cwd=str(repo), env=checkout_env(), capture_output=True, text=True, timeout=budget(45),
+        cwd=str(repo), env=checkout_env(tmp_path / "home"), capture_output=True, text=True, timeout=budget(45),
     )
     assert result.returncode == 0, f"stderr:\n{result.stderr}\nstdout:\n{result.stdout}"
 
@@ -91,7 +91,7 @@ def test_diff_mode_clean_scan_mutex_is_enforced(tmp_path: Path) -> None:
             "--diff-from", "main", "--clean-scan",
             "--output", str(tmp_path / "out"),
         ),
-        cwd=str(repo), env=checkout_env(), capture_output=True, text=True, timeout=budget(45),
+        cwd=str(repo), env=checkout_env(tmp_path / "home"), capture_output=True, text=True, timeout=budget(45),
     )
     assert result.returncode == 1
     combined = result.stdout + result.stderr

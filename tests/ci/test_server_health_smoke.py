@@ -37,7 +37,7 @@ def test_api_health_subprocess(tmp_path: Path) -> None:
     """The API process starts, binds, and serves GET /api/health -> 200."""
     port = _free_port()
     state = tmp_path / "state"
-    env = checkout_env({
+    env = checkout_env(tmp_path / "home", {
         **os.environ,
         # Isolate the server's real state dir. api.app startup runs
         # sweep_orphaned_clones(), which reads the vars below (falling back to

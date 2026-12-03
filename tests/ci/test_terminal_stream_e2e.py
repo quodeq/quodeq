@@ -22,7 +22,7 @@ def test_cli_writes_run_log(tmp_path: Path) -> None:
     reports = tmp_path / "reports"
     reports.mkdir()
 
-    env = checkout_env({**os.environ,
+    env = checkout_env(tmp_path / "home", {**os.environ,
                         "QUODEQ_EVALUATIONS_DIR": str(reports),
                         "QUODEQ_DRY_RUN": "1"})  # dry-run keeps the test fast and offline
     proc = subprocess.run(

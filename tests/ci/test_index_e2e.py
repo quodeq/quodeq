@@ -21,7 +21,7 @@ def test_cli_dry_run_stays_out_of_the_index(tmp_path: Path, monkeypatch) -> None
     reports = tmp_path / "reports"
     reports.mkdir()
 
-    env = checkout_env({
+    env = checkout_env(tmp_path / "home", {
         **os.environ,
         "QUODEQ_EVALUATIONS_DIR": str(reports),
         "QUODEQ_INDEX_DB_PATH": str(tmp_path / "idx.db"),

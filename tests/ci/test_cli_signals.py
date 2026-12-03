@@ -101,8 +101,8 @@ def test_sigterm_writes_cancelled_status(tmp_path: Path) -> None:
 
     marker = tmp_path / "sigterm_ready"
     wrapper = _write_wrapper(tmp_path, marker)
-    env = checkout_env({**os.environ, "QUODEQ_DIR": str(reports.parent),
-                        "QUODEQ_EVALUATIONS_DIR": str(tmp_path / "reports")})
+    env = checkout_env(tmp_path / "home", {**os.environ, "QUODEQ_DIR": str(reports.parent),
+                                           "QUODEQ_EVALUATIONS_DIR": str(tmp_path / "reports")})
 
     proc = subprocess.Popen(
         [sys.executable, str(wrapper), "evaluate", str(src), "--dry-run", "-d", "security"],
@@ -172,8 +172,8 @@ def test_normal_completion_writes_done(tmp_path: Path) -> None:
     reports = tmp_path / "quodeq" / "dry-runs"
     reports.mkdir(parents=True)
 
-    env = checkout_env({**os.environ, "QUODEQ_DIR": str(reports.parent),
-                        "QUODEQ_EVALUATIONS_DIR": str(tmp_path / "reports")})
+    env = checkout_env(tmp_path / "home", {**os.environ, "QUODEQ_DIR": str(reports.parent),
+                                           "QUODEQ_EVALUATIONS_DIR": str(tmp_path / "reports")})
     proc = subprocess.run(
         quodeq_command("evaluate", str(src), "--dry-run", "-d", "security"),
         cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120,
