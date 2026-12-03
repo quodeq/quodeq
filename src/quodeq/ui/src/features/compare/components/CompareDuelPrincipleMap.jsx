@@ -37,9 +37,9 @@ function PrincipleList({ title, kind, items, empty, aName, bName, hover, setHove
                 {p.label} <span className="compare-duel-map__dim">{p.dimLabel}</span>
               </span>
               <span className="compare-duel-map__pair">
-                <SideScore className={scoreColorClass(p.a)} project={aName} score={p.a} />
+                <SideScore className={scoreColorClass(p.a)} project={aName} score={p.a} partial={p.partialA} />
                 <span aria-hidden="true">/</span>
-                <SideScore className={scoreColorClass(p.b)} project={bName} score={p.b} />
+                <SideScore className={scoreColorClass(p.b)} project={bName} score={p.b} partial={p.partialB} />
               </span>
               {kind === WEAK ? <span /> : <span className={`compare-duel__gap ${gapClass(p.gap)}`}>{signed1(p.gap)}</span>}
             </li>

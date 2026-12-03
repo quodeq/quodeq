@@ -4,6 +4,7 @@
  */
 import { t } from '../../../strings/index.js';
 import { score1 as fmtScore1, SCORE_TO_PCT } from '../compareFormatters.js';
+import { partialScoreClass, partialFromRunTitle } from '../../../models/runCompleteness.js';
 
 export { score1, signed1 } from '../compareFormatters.js';
 
@@ -18,10 +19,12 @@ export function gapClass(gap) {
  * two bare numbers per row with nothing tying either to a project (U-ACC-1).
  * The name is real text, not an aria-label: ARIA 1.2 prohibits aria-label on
  * a role-less span, and VoiceOver ignores it there.
+ * `partial`: an incomplete run fed this score, so it reads in italics with
+ * the partial tooltip, as the fleet table's does.
  */
-export function SideScore({ className, project, score }) {
+export function SideScore({ className, project, score, partial = false }) {
   return (
-    <span className={className}>
+    <span className={`${className}${partialScoreClass(partial)}`} title={partial ? partialFromRunTitle() : undefined}>
       <span aria-hidden="true">{fmtScore1(score)}</span>
       <span className="sr-only">
         {t('compare.sideScoreAria', { project, score: fmtScore1(score) })}

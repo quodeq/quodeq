@@ -8,6 +8,7 @@
  */
 import { t } from '../../../strings/index.js';
 import { scoreColorClass } from '../../../utils/formatters.js';
+import { partialScoreClass, partialDimensionsTitle } from '../../../models/runCompleteness.js';
 import ComparePanel from './ComparePanel.jsx';
 import { REASON_TYPE } from '../compareBoard.js';
 import { nf, score1 } from '../compareFormatters.js';
@@ -48,7 +49,7 @@ export default function CompareAttentionList({ items, hover, setHover, onOpenPro
               >
                 <span className={`compare-attnlist__level compare-attnlist__level--${level}`} title={t(`compare.level${level.charAt(0).toUpperCase()}${level.slice(1)}`)} />
                 <span className="compare-attnlist__name">{row.name}</span>
-                <span className={`compare-attnlist__score ${scoreColorClass(row.score)}`}>{score1(row.score)}</span>
+                <span className={`compare-attnlist__score ${scoreColorClass(row.score)}${partialScoreClass(row.partialDims)}`} title={partialDimensionsTitle(row.partialDims) ?? undefined}>{score1(row.score)}</span>
                 <span className="compare-attnlist__tags">
                   {reasons.map((r) => reasonText(r)).filter(Boolean).map((text) => <span key={text} className="compare-attnlist__tag">{text}</span>)}
                   {worstDim && <span className="compare-attnlist__link">{t('compare.openDimensionGo', { dim: worstDim })}</span>}

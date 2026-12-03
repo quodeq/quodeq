@@ -63,6 +63,8 @@ function _buildRowDims(summary) {
       name: d.dimension,
       fromRunId: d.fromRunId ?? null,
       fromDateLabel: d.fromDateLabel ?? null,
+      // Scored by a run that ended with files unread: the score is partial.
+      fromIncompleteRun: Boolean(d.fromIncompleteRun),
       score: parseScore10(d.overallScore),
       grade: d.overallGrade ?? null,
       violations: d.totals?.violationCount ?? 0,
