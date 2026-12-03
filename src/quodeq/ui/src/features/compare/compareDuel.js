@@ -29,6 +29,9 @@ function _diffDimensions(a, b) {
       b: scoreB,
       gap: gapOf(scoreA, scoreB),
       shared: scoreA != null && scoreB != null,
+      // Each side's score came from an incomplete run (files left unread).
+      partialA: Boolean(da?.fromIncompleteRun),
+      partialB: Boolean(db?.fromIncompleteRun),
     };
   }).sort((x, y) => x.label.localeCompare(y.label));
 }
@@ -47,7 +50,8 @@ function _diffPrinciples(dimensions, a, b) {
       const items = Array.from(pKeys, ([key, label]) => {
         const scoreA = pa.find((p) => p.key === key)?.score ?? null;
         const scoreB = pb.find((p) => p.key === key)?.score ?? null;
-        return { key, label, a: scoreA, b: scoreB, gap: gapOf(scoreA, scoreB) };
+        // A principle is scored by its dimension's run, so it is partial with it.
+        return { key, label, a: scoreA, b: scoreB, gap: gapOf(scoreA, scoreB), partialA: dim.partialA, partialB: dim.partialB };
       }).sort((x, y) => x.label.localeCompare(y.label));
       return { key: dim.key, label: dim.label, items };
     })

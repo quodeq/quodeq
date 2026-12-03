@@ -13,6 +13,7 @@
 import { useState } from 'react';
 import { t } from '../../../strings/index.js';
 import { scoreColorClass } from '../../../utils/formatters.js';
+import { partialScoreClass, partialDimensionsTitle, partialFromRunTitle } from '../../../models/runCompleteness.js';
 import ComparePanel from './ComparePanel.jsx';
 import CompareSortButton from './CompareSortButton.jsx';
 import { score1 } from '../compareFormatters.js';
@@ -47,8 +48,8 @@ function Tile({ dim, ext, onOpen, row }) {
   return (
     <button
       type="button"
-      className={`compare-heat__tile ${scoreColorClass(dim.score)}${mark}`}
-      title={t('compare.openDimensionIn', { dim: dim.label, project: row.name })}
+      className={`compare-heat__tile ${scoreColorClass(dim.score)}${mark}${partialScoreClass(dim.fromIncompleteRun)}`}
+      title={[t('compare.openDimensionIn', { dim: dim.label, project: row.name }), dim.fromIncompleteRun && partialFromRunTitle()].filter(Boolean).join('\n')}
       onClick={onOpen}
     >
       {score1(dim.score)}
@@ -66,7 +67,11 @@ function MatrixBody({ rows, board, ext, colClass, hoverRow, setHover, openTile, 
             <button type="button" className="compare-heat__name" title={row.name} onClick={() => onOpenProject(row.id)}>{row.name}</button>
             {row.remote && <span className="compare-row__remote">{t('compare.remoteTag')}</span>}
           </th>
-          <td className={`compare-heat__overall ${scoreColorClass(row.score)}${colClass(OVERALL)}`} onMouseEnter={() => setHover({ row: row.id, col: OVERALL })}>
+          <td
+            className={`compare-heat__overall ${scoreColorClass(row.score)}${colClass(OVERALL)}${partialScoreClass(row.partialDims)}`}
+            title={partialDimensionsTitle(row.partialDims) ?? undefined}
+            onMouseEnter={() => setHover({ row: row.id, col: OVERALL })}
+          >
             {score1(row.score)}
           </td>
           {board.map((b) => {

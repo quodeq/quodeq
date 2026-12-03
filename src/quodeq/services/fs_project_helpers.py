@@ -26,7 +26,8 @@ from quodeq.services._fs_metadata import (
     check_path_exists,
     checked_out_branch_for,
     extract_project_metadata,
-    read_accumulated_summary,
+    CardSummary, read_accumulated_summary,  # noqa: F401 — re-export
+    read_card_summary,
     read_language_stats,
     read_repo_info,
 )
@@ -177,10 +178,8 @@ def build_project_entry(
     info, meta = _backfill_and_read_meta(
         reports_root, entry_name, runs, backfill=options.backfill, pre_read_info=pre_read_info,
     )
-    latest_grade, latest_score, files_count, summary_pending = read_accumulated_summary(
-        reports_root, entry_name, runs, compute_on_miss=options.inline_summaries,
-        cache_enabled=not score_cache_disabled(),
-    )
+    card = read_card_summary(reports_root, entry_name, runs, compute_on_miss=options.inline_summaries,
+                             cache_enabled=not score_cache_disabled())
     latest_done_run_id = _derive_latest_done_run_id(runs)
     return ProjectEntry(
         **project_entry_identity(entry_name, meta),
@@ -190,13 +189,14 @@ def build_project_entry(
         latest_date=runs[0].date_iso if runs else None,
         path_exists=check_path_exists(meta["path"], meta["location"]),
         branch=checked_out_branch_for(meta["path"], meta["location"]),
-        files_count=files_count,
-        latest_grade=latest_grade,
-        latest_score=latest_score,
+        files_count=card.files,
+        latest_grade=card.grade,
+        latest_score=card.score,
+        partial_dims=card.partial_dims or None,
         language_stats=read_language_stats(reports_root, entry_name, runs),
         onboarding_completed_at=info.get("onboardingCompletedAt"),
         origin_url=info.get("originUrl"),
-        summary_pending=summary_pending,
+        summary_pending=card.pending,
     )
 
 

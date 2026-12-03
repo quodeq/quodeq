@@ -59,9 +59,9 @@ function Row({ row, axis, aName, bName, sub = false, toggle = null }) {
         {toggle && <span className="compare-duel-table__chev" aria-hidden="true">{toggle.open ? '▾' : '▸'}</span>}
         {row.label}
       </Label>
-      <SideScore className={`compare-duel-table__score ${scoreColorClass(row.a)}`} project={aName} score={row.a} />
+      <SideScore className={`compare-duel-table__score ${scoreColorClass(row.a)}`} project={aName} score={row.a} partial={row.partialA} />
       <Dumbbell row={row} axis={axis} />
-      <SideScore className={`compare-duel-table__score compare-duel-table__score--b ${scoreColorClass(row.b)}`} project={bName} score={row.b} />
+      <SideScore className={`compare-duel-table__score compare-duel-table__score--b ${scoreColorClass(row.b)}`} project={bName} score={row.b} partial={row.partialB} />
       <span className={`compare-duel__gap compare-duel-table__gap ${gapClass(row.gap)}`}>{row.gap != null ? signed1(row.gap) : NO_GAP}</span>
     </li>
   );

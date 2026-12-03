@@ -134,7 +134,7 @@ class TestProductionCallerReachesRealSink:
             tmp_path, "proj", runs=[], params=None, scope=_md._SummaryScope("v1", set()),
         )
 
-        assert result == ("Good", 7.0, 3, False)
+        assert (result.grade, result.score, result.files, result.pending) == ("Good", 7.0, 3, False)
         assert any("write_project_summary" in msg for msg in log.warnings)
 
     def test_fs_metadata_imports_the_real_shared_log_singleton(self):

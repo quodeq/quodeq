@@ -17,6 +17,7 @@
  * @property {string|null}  latestGrade
  * @property {boolean}      summaryPending - true while the backend is still computing this project's warm-up summary
  * @property {number|null}  latestScore
+ * @property {number}       partialDims - shown dimensions an incomplete run scored (the card marks its score partial when > 0)
  * @property {number}       runsCount
  * @property {number|null}  filesCount
  * @property {string|null}  scopePath   - subdirectory the project is scoped to, or null for the whole repo
@@ -66,6 +67,7 @@ const PROJECT_FIELDS = {
   latestGrade:     ['latestGrade', null],
   summaryPending:  ['summaryPending', false],
   latestScore:     ['latestScore', null],
+  partialDims:     ['partialDims', 0],
   runsCount:       ['runsCount', 0],
   filesCount:      ['filesCount', null],
   scopePath:       ['scopePath', null],

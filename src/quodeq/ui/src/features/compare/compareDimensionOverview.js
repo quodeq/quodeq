@@ -25,6 +25,9 @@ export function dimensionRows(view) {
   return view.standings.map((s) => ({
     ...s.row,
     score: s.score,
+    // The row is one dimension: partial only when ITS run was incomplete,
+    // not whenever another of the project's dimensions was.
+    partialDims: s.fromIncompleteRun ? 1 : 0,
     delta: s.delta,
     lastDelta: s.lastDelta,
     totalViolations: s.violations,
@@ -32,7 +35,8 @@ export function dimensionRows(view) {
     severity: s.severity,
     dims: s.principles
       .filter((p) => p.score != null)
-      .map((p) => ({ key: p.key, label: p.label, name: p.name, score: p.score, cell: cellsByKey.get(p.key)?.get(s.row.id) ?? null })),
+      // A principle is scored by its dimension's run, so it is partial with it.
+      .map((p) => ({ key: p.key, label: p.label, name: p.name, score: p.score, fromIncompleteRun: s.fromIncompleteRun, cell: cellsByKey.get(p.key)?.get(s.row.id) ?? null })),
   }));
 }
 

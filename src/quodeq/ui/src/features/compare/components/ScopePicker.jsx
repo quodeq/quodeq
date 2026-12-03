@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { scoreColorClass } from '../../../utils/formatters.js';
+import { partialScoreClass, partialDimensionsTitle } from '../../../models/runCompleteness.js';
 import { t } from '../../../strings/index.js';
 import { nf, score1 } from '../compareFormatters.js';
 import { KEY } from '../../../vocab/keyboard.js';
@@ -19,7 +20,8 @@ function ScopePickerRow({ row, on, toggleProject }) {
           {row.remote && <span className="compare-row__remote">{t('compare.remoteTag')}</span>}
         </span>
         <span
-          className={`compare-picker__score ${scoreColorClass(row.score)}`}
+          className={`compare-picker__score ${scoreColorClass(row.score)}${partialScoreClass(row.partialDims)}`}
+          title={partialDimensionsTitle(row.partialDims) ?? undefined}
         >
           {score1(row.score)}
         </span>

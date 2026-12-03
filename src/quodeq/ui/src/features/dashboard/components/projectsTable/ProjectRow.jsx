@@ -166,7 +166,7 @@ function Row({ entry, project, isChild, ctx, refresh, pull }) {
     <div className="projects-row-group">
       <div className={cls} role="row" onClick={open} aria-current={selected || undefined}>
         <NameCell entry={entry} project={project} onOpen={open} onResumeSetup={onResumeSetup} />
-        <RunCells project={project} notEvaluated={notEvaluated} grade={<GradeChip grade={grade} score={score} pending={project.summaryPending} />} size={<SizeCell stored={stored} />} />
+        <RunCells project={project} notEvaluated={notEvaluated} grade={<GradeChip grade={grade} score={score} pending={project.summaryPending} partialDims={project.partialDims} />} size={<SizeCell stored={stored} />} />
         {configured && <LocationCell entry={entry} />}
         {configured && <SyncCell entry={entry} />}
         <MetaLine entry={entry} project={project} configured={configured} />

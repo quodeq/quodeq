@@ -167,6 +167,8 @@ _.files_project_total  # services/_scan_progress_types.py: _DimProgress field; r
 _.grade_stability  # core/types/scoring.py: PrincipleScore field; read by name through serialization or a dict key (10 refs).
 _.heartbeat_at  # data/sqlite/run_index.py: RunRow field; read by name through serialization or a dict key (11 refs).
 _.iso_25010  # analysis/_dimensions.py: DimensionEntry field; read by name through serialization or a dict key (31 refs).
+_.latest_grade  # core/types/project.py: ProjectEntry field; read by name through serialization (the projects listing's latestGrade).
+_.latest_score  # core/types/project.py: ProjectEntry field; read by name through serialization (the projects listing's latestScore).
 _.latest_date  # core/types/project.py: ProjectEntry field; read by name through serialization or a dict key (4 refs).
 _.latest_run_id  # core/types/project.py: ProjectEntry field; read by name through serialization or a dict key (10 refs).
 _.major_cap  # core/types/scoring.py: Deductions field; read by name through serialization or a dict key (2 refs).

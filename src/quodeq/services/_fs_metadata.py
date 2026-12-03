@@ -73,9 +73,23 @@ def summarize_card(rows: "ProjectRows", visible_set: set[str]) -> dict:
     files_count = rows.source_file_count()
     dims = [d for name, d in latest.items() if name.lower() in visible_set]
     if not dims:
-        return {"grade": None, "score": None, "files": files_count}
+        return {"grade": None, "score": None, "files": files_count, "partialDims": 0}
     summary = summarize_dimensions(dims, rows.params)
-    return {"grade": summary.overall_grade, "score": summary.numeric_average, "files": files_count}
+    return {
+        "grade": summary.overall_grade, "score": summary.numeric_average, "files": files_count,
+        "partialDims": _incomplete_dimension_count(dims, rows.runs),
+    }
+
+
+def _incomplete_dimension_count(dims: list, runs: list[RunInfo]) -> int:
+    """Shown dimensions scored by a run that ended with files unread.
+
+    The same rule as Compare's ``fromIncompleteRun``: the card marks its
+    score partial when any of these feeds it; a project fed only by complete
+    runs counts 0 and looks as it always did.
+    """
+    incomplete = {r.run_id for r in runs if r.incomplete_reason}
+    return sum(1 for d in dims if d.from_run_id in incomplete)
 
 
 def _compute_summary(
@@ -93,6 +107,29 @@ def _compute_summary(
         logger.warning("Unreadable/malformed run metadata for card: %s", exc)
         return {"grade": None, "score": None, "files": None}
     return summarize_card(rows, visible_set)
+
+
+@dataclass(frozen=True, slots=True)
+class CardSummary:
+    """A project card's grade, score and file count, as the listing shows them.
+
+    ``pending`` is true while the warm-up has yet to compute the current
+    summary; ``partial_dims`` counts the shown dimensions an incomplete run
+    scored (0 on a summary cached before the count existed).
+    """
+    grade: str | None
+    score: float | None
+    files: int | None
+    pending: bool
+    partial_dims: int = 0
+
+    @classmethod
+    def of(cls, payload: dict, *, pending: bool) -> "CardSummary":
+        """The summary from a cached payload (empty for none)."""
+        return cls(
+            payload.get("grade"), payload.get("score"), payload.get("files"), pending,
+            int(payload.get("partialDims") or 0),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,8 +162,8 @@ def _summary_version(
 def _compute_on_miss_summary(
     reports_root: Path, entry_name: str, runs: list[RunInfo],
     params: "ScoringParams", scope: _SummaryScope,
-) -> tuple[str | None, float | None, int | None, bool]:
-    """Compute-and-cache branch of ``read_accumulated_summary``.
+) -> "CardSummary":
+    """Compute-and-cache branch of ``read_card_summary``.
 
     Reached when *compute_on_miss* controls what happens on a cache miss.
     False (the default, used by the local projects-list path) never computes
@@ -143,13 +180,13 @@ def _compute_on_miss_summary(
         lambda: _compute_summary(reports_root, entry_name, runs, params, scope.visible_set),
         log=SHARED_LOG,
     )
-    return payload["grade"], payload["score"], payload["files"], False
+    return CardSummary.of(payload, pending=False)
 
 
 def _read_settled_or_pending_summary(
     entry_name: str, runs: list[RunInfo], version: str,
-) -> tuple[str | None, float | None, int | None, bool]:
-    """Read-only branch of ``read_accumulated_summary``.
+) -> "CardSummary":
+    """Read-only branch of ``read_card_summary``.
 
     Only a project with NO runs at all will never be picked up by the
     warm-up engine (``warm_project_summary`` has the same empty-runs gate),
@@ -163,15 +200,15 @@ def _read_settled_or_pending_summary(
     from quodeq.services.score_cache import read_project_summary_or_last  # noqa: PLC0415
 
     if not runs:
-        return None, None, None, False
+        return CardSummary.of({}, pending=False)
     summary, settled = read_project_summary_or_last(entry_name, version)
     if summary is None:
-        return None, None, None, True
+        return CardSummary.of({}, pending=True)
     # A miss answers the last known summary, computed under an older version
     # (a formula change, an upgrade), still marked pending: the card shows
     # that grade dimmed while the warm-up rebuilds it instead of a blank
     # placeholder, and keeps polling until the rebuilt row lands.
-    return summary.get("grade"), summary.get("score"), summary.get("files"), not settled
+    return CardSummary.of(summary, pending=not settled)
 
 
 def read_accumulated_summary(
@@ -179,7 +216,20 @@ def read_accumulated_summary(
     params: "ScoringParams | None" = None, *,
     compute_on_miss: bool = False, cache_enabled: bool = True,
 ) -> tuple[str | None, float | None, int | None, bool]:
-    """Compute accumulated grade and score across all runs. Returns (grade, score, files, pending).
+    """``read_card_summary`` as (grade, score, files, pending)."""
+    card = read_card_summary(
+        reports_root, entry_name, runs, params,
+        compute_on_miss=compute_on_miss, cache_enabled=cache_enabled,
+    )
+    return card.grade, card.score, card.files, card.pending
+
+
+def read_card_summary(
+    reports_root: Path, entry_name: str, runs: list[RunInfo],
+    params: "ScoringParams | None" = None, *,
+    compute_on_miss: bool = False, cache_enabled: bool = True,
+) -> "CardSummary":
+    """Compute the accumulated card summary across all runs.
 
     The card summary applies the same project-wide dismiss/delete rescore as
     every other read path (see the ``rescore_dimension`` step in

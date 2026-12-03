@@ -18,7 +18,7 @@ function DuelTriggerMenu({ menuRef, pos, pinned, list, setPinned, pick }) {
       {pinned && (
         <span className="compare-dueltrigger__pin">
           <span className="compare-dueltrigger__pinName">{pinned.name}</span>
-          <LauncherScore score={pinned.score} />
+          <LauncherScore score={pinned.score} partialDims={pinned.partialDims} />
           <button
             type="button"
             className="compare-dueltrigger__unpin"
@@ -41,7 +41,7 @@ function DuelTriggerMenu({ menuRef, pos, pinned, list, setPinned, pick }) {
             {other.name}
             {other.remote && <span className="compare-row__remote">{t('compare.remoteTag')}</span>}
           </span>
-          <LauncherScore score={other.score} />
+          <LauncherScore score={other.score} partialDims={other.partialDims} />
         </button>
       ))}
     </LauncherMenu>

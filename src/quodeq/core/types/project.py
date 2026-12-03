@@ -36,6 +36,10 @@ class ProjectEntry:
     files_count: int | None = None
     latest_grade: str | None = None
     latest_score: float | None = None
+    # Shown dimensions whose score an incomplete run (files left unread)
+    # supplied; the card marks its score partial. None (left out of the
+    # payload) for a project fed only by complete runs.
+    partial_dims: int | None = None
     language_stats: dict[str, int] = field(default_factory=dict)
     scan_date: str | None = None
     total_files: int | None = None

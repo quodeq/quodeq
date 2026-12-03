@@ -47,6 +47,7 @@ def parse_project_entry(raw: dict[str, object]) -> ProjectEntry:
         files_count=get_opt_int(raw.get("filesCount")),
         latest_grade=get_opt_str(raw.get("latestGrade")),
         latest_score=get_opt_float(raw.get("latestScore")),
+        partial_dims=get_int(raw, "partialDims") or None,
     )
 
 

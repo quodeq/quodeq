@@ -6,6 +6,7 @@
  * everything here returns null for it and adds no chrome.
  */
 import { t } from '../strings/index.js';
+import { pluralKey } from '../utils/plural.js';
 import { INCOMPLETE_REASON } from '../vocab/incompleteReason.js';
 
 const REASON_KEYS = Object.freeze({
@@ -37,4 +38,26 @@ export function incompleteSummary(run) {
   if (!isIncompleteRun(run)) return null;
   const parts = [incompleteCoverageLabel(run), incompleteReasonLabel(run.incompleteReason)].filter(Boolean);
   return parts.length ? parts.join(t('run.incompleteSeparator')) : t('run.incompleteLabel');
+}
+
+/** The class that sets a partial score in italics, as History and Compare do. */
+const PARTIAL_SCORE_CLASS = 'score--partial';
+
+/** ` score--partial` to append to a score's classes when `partial`; '' otherwise. */
+export function partialScoreClass(partial) {
+  return partial ? ` ${PARTIAL_SCORE_CLASS}` : '';
+}
+
+/**
+ * `Partial score: 2 dimensions come from incomplete runs`, for a score an
+ * incomplete run fed `count` dimensions of; null for 0 (no mark).
+ */
+export function partialDimensionsTitle(count) {
+  if (!count) return null;
+  return t(pluralKey(count, 'compare.partialScoreOne', 'compare.partialScore'), { count });
+}
+
+/** `Partial score: it comes from an incomplete run`, for one dimension's or principle's score. */
+export function partialFromRunTitle() {
+  return t('compare.partialFromRun');
 }

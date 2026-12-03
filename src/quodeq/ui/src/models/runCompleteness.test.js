@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { isIncompleteRun, incompleteReasonLabel, incompleteCoverageLabel, incompleteSummary } from './runCompleteness.js';
+import {
+  isIncompleteRun, incompleteReasonLabel, incompleteCoverageLabel, incompleteSummary,
+  partialScoreClass, partialDimensionsTitle, partialFromRunTitle,
+} from './runCompleteness.js';
 
 const coverage = { filesTotal: 50, filesRead: 29, filesFailed: 2, filesNotReached: 19, filesExcluded: 0 };
 const incomplete = { runId: 'r', status: 'done', incompleteReason: 'time_limit', coverage };
@@ -29,4 +32,13 @@ test('runCompleteness: a complete run says nothing', () => {
 test('runCompleteness: an incomplete run without counts still says it is incomplete', () => {
   assert.equal(incompleteSummary({ status: 'done', incompleteReason: 'unknown' }), 'incomplete');
   assert.equal(incompleteSummary({ status: 'done', incompleteReason: 'stopped' }), 'stopped before it finished');
+});
+
+test('runCompleteness: a partial score reads in italics with a counted tooltip; a complete one has neither', () => {
+  assert.equal(partialScoreClass(true), ' score--partial');
+  assert.equal(partialScoreClass(0), '');
+  assert.equal(partialDimensionsTitle(0), null);
+  assert.equal(partialDimensionsTitle(1), 'Partial score: 1 dimension comes from an incomplete run');
+  assert.equal(partialDimensionsTitle(3), 'Partial score: 3 dimensions come from incomplete runs');
+  assert.equal(partialFromRunTitle(), 'Partial score: it comes from an incomplete run');
 });
