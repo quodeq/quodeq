@@ -45,8 +45,14 @@ _TREND_DETAIL_KEYS = ("dimension", "score")
 _DIMENSION_DETAILS_KEY = "dimensionDetails"
 
 
-def _slim_dimension(dim: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in dim.items() if k not in _HEAVY_DIMENSION_KEYS}
+def _slim_dimension(dim: dict[str, Any], incomplete_runs: frozenset[str]) -> dict[str, Any]:
+    slim = {k: v for k, v in dim.items() if k not in _HEAVY_DIMENSION_KEYS}
+    # Scored by a run that left files unread: Compare marks the project's score
+    # as partial. Read against the full run list, not the trend window, so an
+    # older incomplete run that still feeds a dimension is not missed.
+    if dim.get("fromRunId") in incomplete_runs:
+        slim["fromIncompleteRun"] = True
+    return slim
 
 
 def _slim_trend_entry(entry: dict[str, Any]) -> dict[str, Any]:
@@ -80,10 +86,11 @@ def _summary(
     # Newest scored run's date (trend is newest-first and excludes cancelled
     # and failed runs): the moment the current grade was measured.
     since_iso = slim_trend[0].get("dateISO") if slim_trend else None
+    incomplete_runs = frozenset(r["runId"] for r in runs if r.get("incompleteReason"))
     return {
         "project": project,
         "summary": accumulated.get("summary") or {},
-        "dimensions": [_slim_dimension(d) for d in accumulated.get("dimensions") or []],
+        "dimensions": [_slim_dimension(d, incomplete_runs) for d in accumulated.get("dimensions") or []],
         "trend": slim_trend,
         "runsCount": len(runs),
         "lastRun": runs[0] if runs else None,

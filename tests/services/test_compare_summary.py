@@ -240,3 +240,17 @@ def test_an_incomplete_last_run_says_so(rows_stub, monkeypatch):
     monkeypatch.setattr(_Rows, "runs_for", staticmethod(lambda project: [incomplete]))
     last = compare.build_compare_summary(rows_stub, "proj-a")["lastRun"]
     assert (last["incompleteReason"], last["coverage"]["filesRead"]) == ("time_limit", 40)
+
+
+def test_a_dimension_scored_by_an_incomplete_run_says_so(rows_stub, monkeypatch):
+    older = RunInfo(
+        run_id="run-1", date_iso="2026-08-01T10:00:00", date_label="01 Aug", status=RunState.DONE,
+        coverage=Coverage(50, 50), incomplete_reason="stopped",
+    )
+    monkeypatch.setattr(_Rows, "runs_for", staticmethod(lambda project: [older]))
+    monkeypatch.setattr(_Rows, "trend", lambda self: [])  # outside the trend window
+    monkeypatch.setattr(_Rows, "accumulated", lambda self, as_of=None: {
+        "dimensions": [{**_DIMENSION, "fromRunId": "run-1"}, {**_DIMENSION, "dimension": "Usability"}],
+    })
+    dims = compare.build_compare_summary(rows_stub, "proj-a")["dimensions"]
+    assert [d.get("fromIncompleteRun", False) for d in dims] == [True, False]

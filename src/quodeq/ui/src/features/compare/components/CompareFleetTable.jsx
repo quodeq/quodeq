@@ -66,9 +66,9 @@ function Head({ axis, sort, onSort, hasCoverage, showLastScan }) {
   );
 }
 
-/** `Partial score: 2 dimensions read only part of the files`. */
+/** `Partial score: 2 dimensions come from incomplete runs`. */
 function partialScoreTitle(count) {
-  return t('compare.partialScore', { what: t(pluralKey(count, 'overview.subPartialOne', 'overview.subPartial'), { count }) });
+  return t(pluralKey(count, 'compare.partialScoreOne', 'compare.partialScore'), { count });
 }
 
 function Name({ row, onOpenProject }) {
