@@ -15,7 +15,7 @@ from quodeq.analysis._config import AnalysisConfig
 from quodeq.config.analysis_env import (
     ai_temperature, api_read_timeout_override, context_size_override, max_output_tokens_override,
 )
-from quodeq.core.run.settings import redact_api_base, value_source
+from quodeq.core.run.settings import SOURCE_ENV, redact_api_base, value_source
 from quodeq.data.fs.run_settings_store import record_api_settings
 
 __all__ = ["ApiRunnerConfig", "call_settings", "record_call_settings"]
@@ -37,10 +37,11 @@ def call_settings(
     """
     kwargs, read_timeout_s = request_shape(api_config)
     extra = kwargs.get("extra_body", {})
-    return {
+    settings: dict[str, Any] = {
         "model": kwargs["model"],
         "api_base": redact_api_base(api_config.api_base),
         "temperature": kwargs["temperature"],
+        "seed": kwargs.get("seed"),
         "max_tokens": kwargs.get("max_tokens"),
         "reasoning_effort": extra.get("reasoning_effort"),
         "enable_thinking": extra.get("chat_template_kwargs", {}).get("enable_thinking"),
@@ -59,6 +60,10 @@ def call_settings(
             "context_size": value_source(flag=False, env=context_size_override(env) is not None),
         },
     }
+    if api_config.seed is not None:
+        # A seed has no default: its source is env, or it is absent.
+        settings["sources"]["seed"] = SOURCE_ENV
+    return settings
 
 
 def record_call_settings(

@@ -1,7 +1,7 @@
 """Write the run-level part of ``settings.json`` when an evaluation starts.
 
 What the run was set up with after flags, environment and defaults were
-resolved: provider, model, effort, temperature, pool size, time limit, the strict exit
+resolved: provider, model, effort, temperature, seed, pool size, time limit, the strict exit
 code and the quodeq version. What each model call sends is added later by
 the analysis layer (``analysis/api_call_settings``), once the calls exist.
 """
@@ -18,7 +18,7 @@ import quodeq
 from quodeq._cli_env import ENV_REQUIRE_COMPLETE, cli_environ, resolve_require_complete
 from quodeq.analysis.effort import run_model_levels
 from quodeq.analysis.runner import RunConfig
-from quodeq.core.run.settings import value_source
+from quodeq.core.run.settings import SOURCE_ENV, value_source
 from quodeq.core.run.temperature import DEFAULT_TEMPERATURE, takes_temperature
 from quodeq.data.fs.run_settings_store import write_run_settings
 from quodeq.llm_bridge.thinking_levels import model_thinking_values
@@ -63,6 +63,8 @@ def run_settings(
         "subagent_model": opts.subagent_model,
         "effort": opts.ai_effort,
         "temperature": _run_temperature(provider, opts.ai_temperature),
+        # None: no seed was set and the calls send none.
+        "seed": opts.ai_seed,
         "n_subagents": opts.max_subagents,
         # None means no limit was chosen: the default applies and the pool
         # may widen it (each widening lands in status.json's deadline_at).
@@ -88,6 +90,9 @@ def run_settings(
             flag=bool(getattr(args, "require_complete", False)), env=bool(environ.get(ENV_REQUIRE_COMPLETE)),
         ),
     }
+    if opts.ai_seed is not None:
+        # A seed has no default: its source is env, or it is absent.
+        sources["seed"] = SOURCE_ENV
     return run, sources
 
 

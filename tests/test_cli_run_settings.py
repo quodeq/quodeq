@@ -88,3 +88,15 @@ def test_recording_with_the_real_adapter_opens_no_socket(tmp_path, monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", refuse)
     record_run_settings(_args(), _config(), tmp_path, provider="ollama", model="gemma")
     assert read_run_settings(tmp_path)["run"]["effort_levels"][0]["source"] == "provider"
+
+
+def test_no_seed_is_recorded_as_none_with_no_source():
+    run, sources = run_settings(_args(), _config(), provider="ollama", model="gemma", env={}, argv=[])
+    assert run["seed"] is None
+    assert "seed" not in sources
+
+
+def test_a_seed_the_run_set_is_recorded_and_marked_env():
+    config = _config(ai_seed=42)
+    run, sources = run_settings(_args(), config, provider="ollama", model="gemma", env={"AI_SEED": "42"}, argv=[])
+    assert (run["seed"], sources["seed"]) == (42, "env")
