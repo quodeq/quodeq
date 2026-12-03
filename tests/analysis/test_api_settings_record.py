@@ -65,3 +65,14 @@ def test_the_call_default_is_the_run_default():
     """ApiRunnerConfig's own default and the run's default name one temperature."""
     from quodeq.core.run.temperature import DEFAULT_TEMPERATURE
     assert ApiRunnerConfig(model="gemma", api_base=_LOCAL).temperature == DEFAULT_TEMPERATURE
+
+
+def test_no_seed_is_recorded_as_none_with_no_source():
+    settings = call_settings(ApiRunnerConfig(model="gemma", api_base=_LOCAL), env={})
+    assert settings["seed"] is None
+    assert "seed" not in settings["sources"]
+
+
+def test_a_seed_the_run_set_is_recorded_as_sent_and_marked_env():
+    settings = call_settings(ApiRunnerConfig(model="gemma", api_base=_LOCAL, seed=42), env={"AI_SEED": "42"})
+    assert (settings["seed"], settings["sources"]["seed"]) == (42, "env")
