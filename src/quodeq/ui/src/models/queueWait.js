@@ -41,6 +41,15 @@ export function queueShortName(job) {
   return t(wait.aside ? 'evaluate.queuedShortAside' : 'evaluate.queuedShort');
 }
 
+/**
+ * The live ticker's word for a waiting run. Its own hover pause already
+ * reads "paused", so a run that stepped aside says what it is paused for
+ * there ("paused for a manual run"); a waiting run says "waiting".
+ */
+export function queueTickerName(job) {
+  return queueWaitOf(job)?.aside ? queueTermName(job) : queueShortName(job);
+}
+
 /** Who holds the server, in a few words; null when the line shows no holder. */
 function holderText(holder) {
   if (!holder) return null;

@@ -13,7 +13,7 @@ import { DIM_STATE } from '../../../vocab/dimState.js';
 import { SEVERITY_ORDER } from '../../../vocab/severity.js';
 import { KEY } from '../../../vocab/keyboard.js';
 import { isDiffReview, checksPassed } from '../externalRun.js';
-import { queueShortName } from '../../../models/queueWait.js';
+import { queueShortName, queueTickerName } from '../../../models/queueWait.js';
 import { DimensionResult, ResultsLink, DoneDimensionRow, useFinishedDimensions } from './liveDimensionRows.jsx';
 
 // A collapsed row: 38px min-height plus its 1px border. The virtualizer
@@ -202,11 +202,11 @@ function LiveFooter({ queued, waitName }) {
   );
 }
 
-function LiveViolationsCard({ liveViolations, orderedDims, open, currentDimension, isRunning, waitName, queued, review, resultOf, openResults, doneWithout }) {
+function LiveViolationsCard({ liveViolations, orderedDims, open, currentDimension, isRunning, waitName, tickerWaitName, queued, review, resultOf, openResults, doneWithout }) {
   const { openGroup, toggleDim, latestOpen, toggleLatest } = open;
   return (
     <div className="vlive-card">
-      <LatestGroup liveViolations={liveViolations} isRunning={isRunning} waitName={waitName} open={latestOpen} onToggle={toggleLatest} passed={review.passed} />
+      <LatestGroup liveViolations={liveViolations} isRunning={isRunning} waitName={tickerWaitName} open={latestOpen} onToggle={toggleLatest} passed={review.passed} />
       {orderedDims.map(({ dim, violations }) => (
         <DimensionGroup
           key={dim}
@@ -244,6 +244,8 @@ export default function LiveViolationsFeed({ liveViolations, job = null, hiddenC
   const isRunning = job?.status === JOB_STATUS.RUNNING;
   // "waiting" / "paused" while the run waits for the model server, else null.
   const waitName = queueShortName(job);
+  // Not "paused" in the ticker, whose hover pause already reads that.
+  const tickerWaitName = queueTickerName(job);
   // Shares the progress query cache entry with the strip/progress — the hook
   // adds no polling of its own. Only used for the streaming footer/header.
   const { data: progress } = useEvaluationProgress(job?.jobId, !isRunning);
@@ -282,6 +284,7 @@ export default function LiveViolationsFeed({ liveViolations, job = null, hiddenC
           currentDimension={currentDimension}
           isRunning={isRunning}
           waitName={waitName}
+          tickerWaitName={tickerWaitName}
           queued={queued}
           review={review}
           resultOf={resultOf}

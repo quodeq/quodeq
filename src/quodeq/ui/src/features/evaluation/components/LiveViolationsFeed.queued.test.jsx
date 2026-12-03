@@ -50,7 +50,7 @@ describe('the live feed of a run waiting for the model server', () => {
     expect(foot).toHaveTextContent('paused · 3 files queued');
     expect(container.querySelector('.vlive-counter')).toHaveTextContent('1 new · paused');
     expect(container.querySelector('.vlive-dimension-status')).toHaveTextContent('paused');
-    expect(container.querySelector('.vticker-state--paused')).toHaveTextContent('paused');
+    expect(container.querySelector('.vticker-state--paused').textContent).toBe('paused for a manual run');
   });
 
   it('keeps scanning, streaming and the live dots for a run that holds the server', async () => {
@@ -85,6 +85,7 @@ describe('a clean diff-review dimension while the run waits', () => {
   it('reads scanning while the run holds the server', async () => {
     renderFeed({}, {});
     const row = await screen.findByText('security');
-    expect(row.closest('.vlive-dimension-label').querySelector('.vlive-dimension-scanning')).toHaveTextContent('scanning');
+    // Exactly what cleanDimStatus printed for a running dimension before.
+    expect(row.closest('.vlive-dimension-label').querySelector('.vlive-dimension-scanning').textContent).toBe('scanning');
   });
 });

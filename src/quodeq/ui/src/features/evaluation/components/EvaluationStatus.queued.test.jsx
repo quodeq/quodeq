@@ -27,8 +27,9 @@ describe('the header of a queued run', () => {
   });
 
   it('says paused for a manual run when the run stepped aside', () => {
-    renderWithClient(<EvaluationStatus job={{ ...job, queueWait: { ...wait, aside: true } }} onDismiss={vi.fn()} />);
-    expect(screen.getByText('paused for a manual run')).toBeTruthy();
+    // Scoped to the header: the live feed's ticker says it too.
+    const { container } = renderWithClient(<EvaluationStatus job={{ ...job, queueWait: { ...wait, aside: true } }} onDismiss={vi.fn()} />);
+    expect(container.querySelector('.page-toolbar__subject').textContent).toBe('paused for a manual run');
   });
 
   it('goes back to evaluating once the run holds the server', () => {

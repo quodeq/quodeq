@@ -105,8 +105,9 @@ function PinnedFinding({ row, onUnpin }) {
   );
 }
 
-// `waitName` ("waiting", "paused") is set while the run waits for the model
-// server: nothing is live, so the dot rests as it does on hover.
+// `waitName` ("waiting", "paused for a manual run") is set while the run
+// waits for the model server: nothing is live, so the dot rests as it does
+// on hover. Hovering still reads "paused", the ticker's own pause.
 function TickerState({ isRunning, paused, waiting, waitName }) {
   if (!isRunning) return null;
   let label = waitName ?? t('evaluate.tickerLive');
