@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Callable
 
+from quodeq.core.run.completeness import completeness_wire
 from quodeq.core.run.state import RunState
 from quodeq.core.scoring.internals import score_to_grade_label
 from quodeq.core.scoring.params import ScoringParams
@@ -15,11 +16,13 @@ from quodeq.services.accumulated import numeric_average
 
 
 def run_info_payload(info: RunInfo) -> RunInfoPayload:
-    """*info*'s ``runId``, ``dateISO`` and ``dateLabel`` wire keys."""
+    """*info*'s ``runId``, ``dateISO`` and ``dateLabel`` wire keys, plus
+    ``incompleteReason`` and ``coverage`` when the run is incomplete."""
     return {
         "runId": info.run_id,
         "dateISO": info.date_iso,
         "dateLabel": info.date_label,
+        **completeness_wire(info.coverage, info.incomplete_reason),
     }
 
 

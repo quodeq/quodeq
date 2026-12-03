@@ -10,14 +10,14 @@ from quodeq.shared.serialization import to_camel_dict
 _COVERAGE = {"files_total": 50, "files_read": 15, "files_failed": 5, "files_not_reached": 30, "files_excluded": 2}
 
 
-def _progress(tmp_path: Path, run_coverage: object) -> dict:
+def _progress(tmp_path: Path, run_coverage: object, **status: object) -> dict:
     project = tmp_path / "proj"
     run = project / "run"
     run.mkdir(parents=True)
     (project / "scan.json").write_text(json.dumps({"total_files": 50}), encoding="utf-8")
     (run / "status.json").write_text(json.dumps({
         "state": "done", "exit_reason": "time_limit", "coverage": run_coverage,
-        "started_at": "2026-12-01T08:00:00+00:00", "dimensions": ["security"],
+        "started_at": "2026-12-01T08:00:00+00:00", "dimensions": ["security"], **status,
     }), encoding="utf-8")
     (run / "dimensions.json").write_text(json.dumps({
         "dimensions": {"security": {"state": "done", "exit_reason": "time_limit", "coverage": _COVERAGE}},
@@ -35,3 +35,8 @@ def test_the_progress_carries_run_and_dimension_coverage(tmp_path: Path) -> None
 
 def test_a_run_without_coverage_reports_none(tmp_path: Path) -> None:
     assert "coverage" not in _progress(tmp_path, None)
+
+
+def test_an_incomplete_run_says_why(tmp_path: Path) -> None:
+    progress = _progress(tmp_path, _COVERAGE, incomplete_reason="time_limit")
+    assert (progress["state"], progress["incompleteReason"]) == ("done", "time_limit")

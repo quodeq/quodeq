@@ -12,6 +12,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 from quodeq.api._sse_log_helpers import tail_max_bytes
+from quodeq.core.run.completeness import INCOMPLETE_END
 from quodeq.core.run.job_status import JOB_FINISHED, JobStatus
 from quodeq.services.run_events import read_run_status_json
 
@@ -124,6 +125,18 @@ def resolve_stream_log_path(provider, job_id: str) -> Path | None:
 
 
 def stream_terminal_state(provider, job_id: str) -> str:
+    """How the job ended, for the log stream's closing line: its job status,
+    or ``incomplete`` for a done run whose status.json names why it left
+    files unread (core/run/completeness.py)."""
+    state = _finished_state(provider, job_id)
+    if state != JobStatus.DONE:
+        return state
+    path = resolve_stream_log_path(provider, job_id)
+    data = read_run_status_json(path.parent) if path is not None else None
+    return INCOMPLETE_END if isinstance(data, dict) and data.get("incomplete_reason") else state
+
+
+def _finished_state(provider, job_id: str) -> str:
     # In-memory job (internal runs) carries the most up-to-date status
     # before the runner has flushed status.json — prefer it.
     if provider is not None:

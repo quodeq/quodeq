@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from quodeq.core.run.completeness import completeness_wire
 from quodeq.core.run.state import TERMINAL_STATES
 from quodeq.core.scoring.params import ScoringParams
 from quodeq.core.scoring.projector_scoring import GRADE_ALGO_VERSION
@@ -194,7 +195,10 @@ def _build_project_scores(
         "accumulated": accumulated,
         "trend": trend,
         "availableRuns": [
-            {"runId": r.run_id, "dateLabel": r.date_label, "status": r.status}
+            {
+                "runId": r.run_id, "dateLabel": r.date_label, "status": r.status,
+                **completeness_wire(r.coverage, r.incomplete_reason),
+            }
             for r in all_runs
         ],
         "scoring": scoring_meta,

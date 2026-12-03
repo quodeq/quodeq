@@ -8,15 +8,28 @@ from __future__ import annotations
 from typing import NotRequired, TypedDict
 
 
+class CoveragePayload(TypedDict):
+    """An incomplete run's file analyses on the wire (core/run/coverage.py)."""
+    filesTotal: int
+    filesRead: int
+    filesFailed: int
+    filesNotReached: int
+    filesExcluded: int
+
+
 class RunInfoPayload(TypedDict):
     """A run's identity on the wire: id plus its ISO and display dates.
 
     Every response that names a run (``availableRuns``, ``selectedRun``,
-    ``trend``) carries these three keys, in this order.
+    ``trend``, ``partialRuns``) carries these three keys, in this order. An
+    incomplete run adds ``incompleteReason`` and ``coverage``
+    (core/run/completeness.completeness_wire); no other run carries them.
     """
     runId: str
     dateISO: str | None
     dateLabel: str
+    incompleteReason: NotRequired[str]
+    coverage: NotRequired[CoveragePayload]
 
 
 class DimensionDetail(TypedDict):

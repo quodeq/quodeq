@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from quodeq.core.run.coverage import Coverage
 from quodeq.core.run.state import RunState
 from quodeq.data.fs.report_parser import RunInfo
 from quodeq.services import compare
@@ -229,3 +230,13 @@ def test_summary_carries_commits_since_last_scored_run(monkeypatch, rows_stub):
     assert result["commitsSinceLastRun"] == 7
     # Counted from the newest scored run's date, not the raw last run.
     assert seen["since"] == "2026-08-01T10:00:00"
+
+
+def test_an_incomplete_last_run_says_so(rows_stub, monkeypatch):
+    incomplete = RunInfo(
+        run_id="run-1", date_iso="2026-08-01T10:00:00", date_label="01 Aug", status=RunState.DONE,
+        coverage=Coverage(50, 40, 2), incomplete_reason="time_limit",
+    )
+    monkeypatch.setattr(_Rows, "runs_for", staticmethod(lambda project: [incomplete]))
+    last = compare.build_compare_summary(rows_stub, "proj-a")["lastRun"]
+    assert (last["incompleteReason"], last["coverage"]["filesRead"]) == ("time_limit", 40)
