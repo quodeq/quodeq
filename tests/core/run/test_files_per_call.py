@@ -4,9 +4,16 @@ from __future__ import annotations
 import pytest
 
 from quodeq.core.run.files_per_call import (
-    DEFAULT_FILES_PER_CALL, FILES_PER_CALL_MAX, call_file_cap, is_files_per_call, parse_files_per_call,
-    range_text, takes_files_per_call,
+    DEFAULT_FILES_PER_CALL, FILES_PER_CALL_MAX, call_file_cap, call_file_limit, is_files_per_call,
+    parse_files_per_call, range_text, takes_files_per_call,
 )
+
+
+@pytest.mark.parametrize(("value", "queued", "limit"), [
+    (None, True, 3), (3, True, 3), (1, True, 1), (None, False, None), (3, False, None), (2, False, 2),
+])
+def test_the_recorded_limit_is_the_one_that_applies(value, queued, limit):
+    assert call_file_limit(value, queued=queued) == limit
 
 
 @pytest.mark.parametrize(("raw", "value"), [("1", 1), ("2", 2), ("3", 3), (" 1 ", 1), ("01", 1)])

@@ -64,6 +64,9 @@ class _BatchContext:
     source_files: list[Path]
     # The run's QUODEQ_FILES_PER_CALL, resolved once (``run_files_per_call``); None: unset.
     files_per_call: int | None = None
+    # True when the files came off the dimension's queue (pool agents); the
+    # single-agent run without a queue has no count limit unless one is set.
+    queued: bool = True
 
     @property
     def file_cap(self) -> int | None:
@@ -109,6 +112,7 @@ def build_api_batch_context(
         jsonl_file = Path(str(stream_file).replace(".stream", "_evidence.jsonl"))
 
     per_call = run_files_per_call(cfg, env)
+    queued = bool(cfg.queue_path and cfg.queue_path.exists())
     source_files = gather_api_source_files(
         work_dir, cfg, jsonl_file, stream_file, file_cap=call_file_cap(per_call),
     )
@@ -119,7 +123,7 @@ def build_api_batch_context(
     # Resolved once per dimension: the same declared-then-detected trust
     # model the finding sink applies, briefed here to cut out-of-scope findings.
     trust_model = resolve_trust_model(work_dir)
-    return _BatchContext(work_dir, jsonl_file, standards_text, trust_model, source_files, per_call)
+    return _BatchContext(work_dir, jsonl_file, standards_text, trust_model, source_files, per_call, queued)
 
 
 def _dispatch_one_batch(
@@ -244,7 +248,10 @@ def dispatch_api_batches(
     adaptive = not cfg.ai_effort
     if adaptive:
         api_config = apply_learned_thinking(api_config)
-    record_call_settings(cfg, api_config, env, adaptive_thinking=adaptive)
+    record_call_settings(
+        cfg, api_config, env, adaptive_thinking=adaptive,
+        files_per_call=ctx.files_per_call, queued=ctx.queued,
+    )
     thinking_config = with_thinking_allowed(api_config) if adaptive else None
     queue = deque(batch_files_by_size(ctx.source_files, api_prompt_char_budget(env), ctx.file_cap))
     while queue:

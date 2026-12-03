@@ -19,7 +19,6 @@ def test_local_call_records_the_default_output_cap_and_thinking_off():
     assert (settings["temperature"], settings["read_timeout_s"]) == (0.1, 500.0)
     assert settings["sources"] == {
         "temperature": "default", "max_tokens": "default", "read_timeout_s": "default", "context_size": "default",
-        "files_per_call": "default",
     }
 
 
@@ -79,12 +78,22 @@ def test_a_seed_the_run_set_is_recorded_as_sent_and_marked_env():
     assert (settings["seed"], settings["sources"]["seed"]) == (42, "env")
 
 
-def test_the_usual_batching_is_recorded_as_three_files_per_call_by_default():
-    settings = call_settings(ApiRunnerConfig(model="gemma", api_base=_LOCAL), env={})
-    assert (settings["batching"], settings["files_per_call"], settings["sources"]["files_per_call"]) == (
-        "size_budgeted", 3, "default")
+def _recorded_api(tmp_path, **kwargs) -> dict:
+    cfg = SimpleNamespace(run_config=SimpleNamespace(run_dir=tmp_path), dimension="security", context_size=0)
+    record_call_settings(cfg, ApiRunnerConfig(model="gemma", api_base=_LOCAL), env={}, **kwargs)
+    return read_run_settings(tmp_path)["api"]
 
 
-def test_a_files_per_call_the_run_set_is_recorded_and_marked_env():
-    settings = call_settings(ApiRunnerConfig(model="gemma", api_base=_LOCAL), env={"QUODEQ_FILES_PER_CALL": "1"})
-    assert (settings["files_per_call"], settings["sources"]["files_per_call"]) == (1, "env")
+@pytest.mark.parametrize(("kwargs", "recorded"), [
+    ({}, (3, "default")),
+    ({"files_per_call": 3}, (3, "env")),
+    ({"files_per_call": 1}, (1, "env")),
+    ({"queued": False}, (None, "default")),
+    ({"queued": False, "files_per_call": 3}, (None, "env")),
+    ({"queued": False, "files_per_call": 2}, (2, "env")),
+])
+def test_the_record_states_the_files_per_call_that_applies(tmp_path, kwargs, recorded):
+    """Off a queue the usual batching carries at most 3 files; the single-agent
+    run without a queue has no count limit (None) unless one is set below 3."""
+    api = _recorded_api(tmp_path, **kwargs)
+    assert (api["batching"], api["files_per_call"], api["sources"]["files_per_call"]) == ("size_budgeted", *recorded)

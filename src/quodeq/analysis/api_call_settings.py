@@ -16,8 +16,7 @@ from quodeq.analysis.file_order import FILE_ORDER
 from quodeq.config.analysis_env import (
     ai_temperature, api_read_timeout_override, context_size_override, max_output_tokens_override,
 )
-from quodeq.config.files_per_call_env import files_per_call
-from quodeq.core.run.files_per_call import DEFAULT_FILES_PER_CALL
+from quodeq.core.run.files_per_call import call_file_limit
 from quodeq.core.run.settings import SOURCE_ENV, redact_api_base, value_source
 from quodeq.data.fs.run_settings_store import record_api_settings
 
@@ -40,7 +39,6 @@ def call_settings(
     """
     kwargs, read_timeout_s = request_shape(api_config)
     extra = kwargs.get("extra_body", {})
-    per_call = files_per_call(env)
     settings: dict[str, Any] = {
         "model": kwargs["model"],
         "api_base": redact_api_base(api_config.api_base),
@@ -55,9 +53,6 @@ def call_settings(
         "n_subagents": api_config.n_subagents,
         "batching": BATCHING_MODE,
         "batch_prompt_chars": api_prompt_char_budget(env),
-        # The most files one call takes off the queue; a set value caps every call,
-        # the re-sent halves of a cut answer included (core.run.files_per_call).
-        "files_per_call": DEFAULT_FILES_PER_CALL if per_call is None else per_call,
         "truncated_retry": TRUNCATED_RETRY if adaptive_thinking else TRUNCATED_RETRY_PINNED,
         "finding_repair": api_config.repair_enabled,
         "sources": {
@@ -65,7 +60,6 @@ def call_settings(
             "max_tokens": value_source(flag=False, env=max_output_tokens_override(env) is not None),
             "read_timeout_s": value_source(flag=False, env=api_read_timeout_override(env) is not None),
             "context_size": value_source(flag=False, env=context_size_override(env) is not None),
-            "files_per_call": value_source(flag=False, env=per_call is not None),
         },
     }
     if api_config.seed is not None:
@@ -76,15 +70,24 @@ def call_settings(
 
 def record_call_settings(
     cfg: AnalysisConfig, api_config: ApiRunnerConfig, env: Mapping[str, str], *,
-    adaptive_thinking: bool = True,
+    adaptive_thinking: bool = True, files_per_call: int | None = None, queued: bool = True,
 ) -> None:
-    """Add *api_config*'s call settings to the run's record; a run without a run dir has none."""
+    """Add *api_config*'s call settings to the run's record; a run without a run dir has none.
+
+    *files_per_call* is the run's QUODEQ_FILES_PER_CALL as the batching
+    resolved it (None: unset); *queued* is False for the single-agent run
+    whose files did not come off a queue.
+    """
     run_dir = getattr(cfg.run_config, "run_dir", None)
     if run_dir is None:
         return
     settings = call_settings(api_config, env, adaptive_thinking=adaptive_thinking)
     # How the files were queued, so a reader knows which files shared a call.
     settings["file_order"] = FILE_ORDER
+    # The most files one call carries, the re-sent halves of a cut answer
+    # included; None: no count limit, only the size budget (no queue).
+    settings["files_per_call"] = call_file_limit(files_per_call, queued=queued)
+    settings["sources"]["files_per_call"] = value_source(flag=False, env=files_per_call is not None)
     # The fact, not the option: True only when the previous run's violations
     # scored a queued file (no previous run, or no queue, records False).
     ranked = getattr(cfg.run_config, "previous_run_ranked", None)

@@ -60,6 +60,19 @@ def call_file_cap(value: int | None) -> int | None:
     return None if value is None or value == DEFAULT_FILES_PER_CALL else value
 
 
+def call_file_limit(value: int | None, *, queued: bool) -> int | None:
+    """The most files one call of a dimension can carry, as its record states it.
+
+    The cap when *value* sets one. Otherwise the default when the files come
+    off a queue, and None (no count limit, only the size budget) for the
+    single-agent run without a queue.
+    """
+    cap = call_file_cap(value)
+    if cap is not None:
+        return cap
+    return DEFAULT_FILES_PER_CALL if queued else None
+
+
 def range_text() -> str:
     """The accepted range, as every message names it."""
     return f"a whole number from {FILES_PER_CALL_MIN} to {FILES_PER_CALL_MAX}"

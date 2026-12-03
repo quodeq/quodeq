@@ -153,3 +153,11 @@ def test_a_run_config_count_out_of_range_raises(tmp_path):
     cfg = AnalysisConfig(jsonl_file=tmp_path / "e.jsonl", run_config=run_config)
     with pytest.raises(ValueError, match="is not a file count"):
         build_api_batch_context(tmp_path, cfg, {}, tmp_path / "s.stream", overrides_loader=lambda _p: {})
+
+
+def test_a_run_without_a_queue_is_marked_so_for_the_record(tmp_path):
+    """The single-agent run gathers its files itself: the record must not claim a cap of 3."""
+    (tmp_path / "main.py").write_text("x = 1\n")
+    cfg = AnalysisConfig(jsonl_file=tmp_path / "e.jsonl")
+    ctx = build_api_batch_context(tmp_path, cfg, {}, tmp_path / "s.stream", overrides_loader=lambda _p: {})
+    assert (ctx.queued, ctx.files_per_call, ctx.file_cap) == (False, None, None)
