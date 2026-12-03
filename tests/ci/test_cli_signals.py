@@ -94,12 +94,13 @@ def test_sigterm_writes_cancelled_status(tmp_path: Path) -> None:
     src = tmp_path / "src"
     src.mkdir()
     (src / "hello.py").write_text("def f(): return 1\n")
-    reports = tmp_path / "reports"
-    reports.mkdir()
+    # A dry run writes its run under <QUODEQ_DIR>/dry-runs, never among the evaluations.
+    reports = tmp_path / "quodeq" / "dry-runs"
+    reports.mkdir(parents=True)
 
     marker = tmp_path / "sigterm_ready"
     wrapper = _write_wrapper(tmp_path, marker)
-    env = {**os.environ, "QUODEQ_EVALUATIONS_DIR": str(reports)}
+    env = {**os.environ, "QUODEQ_DIR": str(reports.parent), "QUODEQ_EVALUATIONS_DIR": str(tmp_path / "reports")}
 
     proc = subprocess.Popen(
         [sys.executable, str(wrapper), "evaluate", str(src), "--dry-run", "-d", "security"],
@@ -165,10 +166,11 @@ def test_normal_completion_writes_done(tmp_path: Path) -> None:
     src = tmp_path / "src"
     src.mkdir()
     (src / "hello.py").write_text("def f(): return 1\n")
-    reports = tmp_path / "reports"
-    reports.mkdir()
+    # A dry run writes its run under <QUODEQ_DIR>/dry-runs, never among the evaluations.
+    reports = tmp_path / "quodeq" / "dry-runs"
+    reports.mkdir(parents=True)
 
-    env = {**os.environ, "QUODEQ_EVALUATIONS_DIR": str(reports)}
+    env = {**os.environ, "QUODEQ_DIR": str(reports.parent), "QUODEQ_EVALUATIONS_DIR": str(tmp_path / "reports")}
     proc = subprocess.run(
         [sys.executable, "-m", "quodeq.cli", "evaluate", str(src), "--dry-run", "-d", "security"],
         cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120,

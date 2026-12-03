@@ -10,6 +10,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+from quodeq.data.fs.dry_run_runs import is_legacy_dry_run
 from quodeq.data.fs.report_files import list_report_files
 from quodeq.core.observability import NULL_LOG, LogSink
 from quodeq.core.utils.io import is_within
@@ -66,8 +67,19 @@ def scan_reports_root_for_run(reports_root: Path | None, run_id: str) -> Path | 
 
 
 def project_run_dirs(project_dir: Path) -> list[Path]:
-    """The run folders of *project_dir* (non-hidden subdirectories); [] when unreadable."""
-    return [e for e in _entries(project_dir) if e.is_dir() and not e.name.startswith(".")]
+    """The run folders of *project_dir* (non-hidden subdirectories, old dry runs
+    left out, see ``dry_run_runs``); [] when unreadable."""
+    return [
+        e for e in _entries(project_dir)
+        if e.is_dir() and not e.name.startswith(".") and not is_legacy_dry_run(e)
+    ]
+
+
+def only_legacy_dry_runs(project_dir: Path) -> bool:
+    """True when *project_dir* holds run folders and every one is an old dry
+    run (``dry_run_runs``): a project only a dry run ever created."""
+    runs = [e for e in _entries(project_dir) if e.is_dir() and not e.name.startswith(".")]
+    return bool(runs) and all(is_legacy_dry_run(e) for e in runs)
 
 
 def run_listing_stamp(run_dir: Path) -> tuple[int, int]:

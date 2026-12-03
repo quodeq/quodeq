@@ -37,3 +37,14 @@ export function parseTemperature(raw) {
   const { value, error } = readTemperature(raw);
   return error || value === '' ? null : Number(value);
 }
+
+/**
+ * A temperature as Settings shows it: the plain decimal `readTemperature`
+ * keeps ("0.1", "0"), so a run's recorded temperature reads the same as the
+ * value saved. Null for anything that is not a temperature.
+ */
+export function formatTemperature(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+  const { value: text, error } = readTemperature(String(value));
+  return error || text === '' ? null : text;
+}
