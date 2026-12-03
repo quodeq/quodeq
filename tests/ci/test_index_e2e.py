@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import os
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
+
+from tests._quodeq_cli import checkout_env, quodeq_command
 
 pytestmark = pytest.mark.timeout(180)
 
@@ -20,15 +21,14 @@ def test_cli_dry_run_stays_out_of_the_index(tmp_path: Path, monkeypatch) -> None
     reports = tmp_path / "reports"
     reports.mkdir()
 
-    env = {
+    env = checkout_env({
         **os.environ,
         "QUODEQ_EVALUATIONS_DIR": str(reports),
         "QUODEQ_INDEX_DB_PATH": str(tmp_path / "idx.db"),
         "QUODEQ_DIR": str(tmp_path / "quodeq"),
-    }
+    })
     proc = subprocess.run(
-        [sys.executable, "-m", "quodeq.cli", "evaluate", str(src), "--dry-run", "-d", "security",
-         "-o", str(reports)],
+        quodeq_command("evaluate", str(src), "--dry-run", "-d", "security", "-o", str(reports)),
         cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120,
     )
     assert proc.returncode == 0, f"CLI failed: {proc.stderr}"

@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import os
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
+
+from tests._quodeq_cli import checkout_env, quodeq_command
 
 pytestmark = pytest.mark.timeout(180)
 
@@ -21,12 +22,11 @@ def test_cli_writes_run_log(tmp_path: Path) -> None:
     reports = tmp_path / "reports"
     reports.mkdir()
 
-    env = {**os.environ,
-           "QUODEQ_EVALUATIONS_DIR": str(reports),
-           "QUODEQ_DRY_RUN": "1"}  # dry-run keeps the test fast and offline
+    env = checkout_env({**os.environ,
+                        "QUODEQ_EVALUATIONS_DIR": str(reports),
+                        "QUODEQ_DRY_RUN": "1"})  # dry-run keeps the test fast and offline
     proc = subprocess.run(
-        [sys.executable, "-m", "quodeq.cli", "evaluate", str(src),
-         "--dry-run", "-d", "security"],
+        quodeq_command("evaluate", str(src), "--dry-run", "-d", "security"),
         cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120,
     )
     assert proc.returncode == 0, f"CLI failed:\nstdout: {proc.stdout}\nstderr: {proc.stderr}"

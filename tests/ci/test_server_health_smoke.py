@@ -13,7 +13,6 @@ from __future__ import annotations
 import os
 import socket
 import subprocess
-import sys
 import time
 import urllib.error
 import urllib.request
@@ -21,6 +20,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._quodeq_cli import checkout_env, quodeq_command
 from tests._timeouts import budget
 
 _READY_TIMEOUT_S = 30
@@ -37,7 +37,7 @@ def test_api_health_subprocess(tmp_path: Path) -> None:
     """The API process starts, binds, and serves GET /api/health -> 200."""
     port = _free_port()
     state = tmp_path / "state"
-    env = {
+    env = checkout_env({
         **os.environ,
         # Isolate the server's real state dir. api.app startup runs
         # sweep_orphaned_clones(), which reads the vars below (falling back to
@@ -49,9 +49,9 @@ def test_api_health_subprocess(tmp_path: Path) -> None:
         "QUODEQ_CLONES_DIR": str(state / "clones"),
         "QUODEQ_ACTION_API_HOST": "127.0.0.1",
         "QUODEQ_ACTION_API_PORT": str(port),
-    }
+    })
     proc = subprocess.Popen(
-        [sys.executable, "-m", "quodeq.api.app"],
+        quodeq_command(module="quodeq.api.app"),
         env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
     )
     try:
