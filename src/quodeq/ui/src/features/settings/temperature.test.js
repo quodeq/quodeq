@@ -3,14 +3,20 @@ import assert from 'node:assert/strict';
 import { parseTemperature, readTemperature, takesTemperature } from './temperature.js';
 
 test('readTemperature reads plain decimals, a decimal comma as a point, blank as the default', () => {
-  const cases = [['0', '0'], ['0.7', '0.7'], [' 2 ', '2'], ['.5', '0.5'], ['0,5', '0.5'], ['', '']];
+  const cases = [['0', '0'], ['0.7', '0.7'], [' 2 ', '2'], ['.5', '0.5'], ['0,5', '0.5'], ['0.25', '0.25'], ['0.10', '0.1'], ['', '']];
   for (const [raw, value] of cases) assert.deepEqual(readTemperature(raw), { value }, raw);
 });
 
 test('readTemperature never changes text that is not a temperature into a value', () => {
-  for (const raw of ['5', '2.01', '-0', '-1', '1e0', '0_1', 'warm', 'Infinity', '1,2,3']) {
+  for (const raw of ['5', '2.01', '-0', '-1', '1e0', '0_1', 'warm', 'Infinity', '1,2,3', '0.001', '0.0000001', '0.7000001', '1e-7']) {
     assert.deepEqual(readTemperature(raw), { error: true }, raw);
   }
+});
+
+test('every accepted temperature reads back as a plain decimal, never in exponent form', () => {
+  const steps = Array.from({ length: 201 }, (_, step) => (step / 100).toFixed(2));
+  const read = steps.map((text) => readTemperature(text).value);
+  assert.deepEqual(read.filter((value) => !/^\d+(\.\d{1,2})?$/.test(value)), []);
 });
 
 test('parseTemperature is a number, or null when blank or not a temperature', () => {

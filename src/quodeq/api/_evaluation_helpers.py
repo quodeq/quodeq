@@ -13,7 +13,7 @@ from quodeq.api._constants import CODE_INVALID_INPUT
 from quodeq.api.helpers import ClientMessageError, json_error
 from quodeq.core.run.effort import models_effort_error, models_effort_levels
 from quodeq.core.run.run_models import pool_model, run_models
-from quodeq.core.run.temperature import in_range, providers_text, range_text, takes_temperature
+from quodeq.core.run.temperature import is_temperature, providers_text, range_text, takes_temperature
 from quodeq.core.types.provider import ProviderType
 from quodeq.llm_bridge.thinking_levels import model_thinking_values
 from quodeq.services.tooling_mixin import get_allowed_client_ids as _get_allowed_ai_cmds
@@ -158,7 +158,7 @@ def validate_ai_effort(
 
 
 def validate_ai_temperature(ai_cmd: str | None, temperature: object) -> tuple[Response, int] | None:
-    """A temperature must be a number in range, for a provider that takes one.
+    """A temperature must be a number in range (two decimals at most), for a provider that takes one.
 
     *ai_cmd* is the provider the run will use (the request's, else the
     server's default). Only the local model servers take a temperature
@@ -170,7 +170,7 @@ def validate_ai_temperature(ai_cmd: str | None, temperature: object) -> tuple[Re
     if not takes_temperature(ai_cmd):
         message = f"This provider has no temperature setting. Only {providers_text()} take one."
         return json_error(message, HTTPStatus.BAD_REQUEST, CODE_INVALID_INPUT)
-    if in_range(temperature):
+    if is_temperature(temperature):
         return None
     message = f"Temperature must be a number {range_text()}."
     return json_error(message, HTTPStatus.BAD_REQUEST, CODE_INVALID_INPUT)

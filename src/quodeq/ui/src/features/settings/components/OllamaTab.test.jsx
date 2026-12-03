@@ -161,7 +161,7 @@ describe('OllamaTab temperature', () => {
     fireEvent.blur(input);
     expect(update).not.toHaveBeenCalled();
     expect(input).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Type a number from 0 to 2, such as 0.7. Still using 0.7.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Not saved. Type a number from 0 to 2 with at most two decimals, such as 0.7. Still using 0.7.');
   });
 
   it('names the default in the error when nothing is saved', () => {
