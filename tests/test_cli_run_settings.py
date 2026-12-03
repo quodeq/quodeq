@@ -100,3 +100,27 @@ def test_a_seed_the_run_set_is_recorded_and_marked_env():
     config = _config(ai_seed=42)
     run, sources = run_settings(_args(), config, provider="ollama", model="gemma", env={"AI_SEED": "42"}, argv=[])
     assert (run["seed"], sources["seed"]) == (42, "env")
+
+
+def test_no_files_per_call_is_recorded_as_none_with_no_source():
+    run, sources = run_settings(_args(), _config(), provider="ollama", model="gemma", env={}, argv=[])
+    assert run["files_per_call"] is None
+    assert "files_per_call" not in sources
+
+
+def test_a_files_per_call_the_run_set_is_recorded_and_marked_env():
+    config = _config(files_per_call=1)
+    env = {"QUODEQ_FILES_PER_CALL": "1"}
+    run, sources = run_settings(_args(), config, provider="ollama", model="gemma", env=env, argv=[])
+    assert (run["files_per_call"], sources["files_per_call"]) == (1, "env")
+
+
+def test_records_with_and_without_files_per_call_summarize_alike(tmp_path):
+    """Runs recorded before the count could be set have no such key and read as before."""
+    from quodeq.core.run.settings_summary import summarize_run_settings
+    from quodeq.data.fs.run_settings_store import write_run_settings
+    summaries = []
+    for extra in ({}, {"files_per_call": 1}):
+        write_run_settings(tmp_path, {"provider": "ollama", "model": "gemma", **extra}, {"model": "default"})
+        summaries.append(summarize_run_settings(read_run_settings(tmp_path)))
+    assert summaries[0] == summaries[1] and summaries[0].models == ("gemma",)

@@ -1,7 +1,7 @@
 """Write the run-level part of ``settings.json`` when an evaluation starts.
 
 What the run was set up with after flags, environment and defaults were
-resolved: provider, model, effort, temperature, seed, pool size, time limit, the strict exit
+resolved: provider, model, effort, temperature, seed, files per call, pool size, time limit, the strict exit
 code and the quodeq version. What each model call sends is added later by
 the analysis layer (``analysis/api_call_settings``), once the calls exist.
 """
@@ -65,6 +65,8 @@ def run_settings(
         "temperature": _run_temperature(provider, opts.ai_temperature),
         # None: no seed was set and the calls send none.
         "seed": opts.ai_seed,
+        # None: not set, so the API path batches its calls as usual.
+        "files_per_call": opts.files_per_call,
         "n_subagents": opts.max_subagents,
         # None means no limit was chosen: the default applies and the pool
         # may widen it (each widening lands in status.json's deadline_at).
@@ -93,6 +95,8 @@ def run_settings(
     if opts.ai_seed is not None:
         # A seed has no default: its source is env, or it is absent.
         sources["seed"] = SOURCE_ENV
+    if opts.files_per_call is not None:
+        sources["files_per_call"] = SOURCE_ENV
     return run, sources
 
 

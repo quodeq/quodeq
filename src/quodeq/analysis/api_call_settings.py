@@ -16,6 +16,7 @@ from quodeq.analysis.file_order import FILE_ORDER
 from quodeq.config.analysis_env import (
     ai_temperature, api_read_timeout_override, context_size_override, max_output_tokens_override,
 )
+from quodeq.core.run.files_per_call import call_file_limit
 from quodeq.core.run.settings import SOURCE_ENV, redact_api_base, value_source
 from quodeq.data.fs.run_settings_store import record_api_settings
 
@@ -69,15 +70,24 @@ def call_settings(
 
 def record_call_settings(
     cfg: AnalysisConfig, api_config: ApiRunnerConfig, env: Mapping[str, str], *,
-    adaptive_thinking: bool = True,
+    adaptive_thinking: bool = True, files_per_call: int | None = None, queued: bool = True,
 ) -> None:
-    """Add *api_config*'s call settings to the run's record; a run without a run dir has none."""
+    """Add *api_config*'s call settings to the run's record; a run without a run dir has none.
+
+    *files_per_call* is the run's QUODEQ_FILES_PER_CALL as the batching
+    resolved it (None: unset); *queued* is False for the single-agent run
+    whose files did not come off a queue.
+    """
     run_dir = getattr(cfg.run_config, "run_dir", None)
     if run_dir is None:
         return
     settings = call_settings(api_config, env, adaptive_thinking=adaptive_thinking)
     # How the files were queued, so a reader knows which files shared a call.
     settings["file_order"] = FILE_ORDER
+    # The most files one call carries, the re-sent halves of a cut answer
+    # included; None: no count limit, only the size budget (no queue).
+    settings["files_per_call"] = call_file_limit(files_per_call, queued=queued)
+    settings["sources"]["files_per_call"] = value_source(flag=False, env=files_per_call is not None)
     # The fact, not the option: True only when the previous run's violations
     # scored a queued file (no previous run, or no queue, records False).
     ranked = getattr(cfg.run_config, "previous_run_ranked", None)
