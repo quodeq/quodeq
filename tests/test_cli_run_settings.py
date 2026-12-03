@@ -23,7 +23,8 @@ def test_defaults_are_resolved_and_marked_default():
     run, sources = run_settings(_args(), _config(), provider="ollama", model="gemma", env={}, argv=[])
     assert (run["provider"], run["model"], run["time_limit_s"], run["time_limit_auto"]) == (
         "ollama", "gemma", DEFAULT_TIME_LIMIT, True)
-    assert (run["require_complete"], run["clean_scan"], run["n_subagents"]) == (False, False, 1)
+    assert (run["require_complete"], run["clean_scan"], run["n_subagents"], run["temperature"]) == (
+        False, False, 1, 0.1)
     assert set(sources.values()) == {"default"}
 
 
@@ -38,11 +39,19 @@ def test_flags_win_and_are_marked_flag():
 
 
 def test_environment_values_are_marked_env():
-    env = {"QUODEQ_TIME_LIMIT": "300", "AI_EFFORT": "high", "QUODEQ_REQUIRE_COMPLETE": "1", "AI_MODEL": "m"}
-    run, sources = run_settings(_args(), _config(time_limit=300, ai_effort="high"), provider="ollama",
-                                model="m", env=env, argv=[])
-    assert (run["effort"], run["require_complete"]) == ("high", True)
-    assert [sources[k] for k in ("time_limit_s", "effort", "require_complete", "model")] == ["env"] * 4
+    env = {"QUODEQ_TIME_LIMIT": "300", "AI_EFFORT": "high", "QUODEQ_REQUIRE_COMPLETE": "1", "AI_MODEL": "m",
+           "AI_TEMPERATURE": "0.7"}
+    config = _config(time_limit=300, ai_effort="high", ai_temperature=0.7)
+    run, sources = run_settings(_args(), config, provider="ollama", model="m", env=env, argv=[])
+    assert (run["effort"], run["temperature"], run["require_complete"]) == ("high", 0.7, True)
+    keys = ("time_limit_s", "effort", "temperature", "require_complete", "model")
+    assert [sources[k] for k in keys] == ["env"] * 5
+
+
+def test_a_cli_agent_records_no_temperature():
+    """Quodeq sends none to a CLI agent, which picks its own."""
+    run, sources = run_settings(_args(), _config(), provider="claude", model="sonnet", env={}, argv=[])
+    assert (run["temperature"], sources["temperature"]) == (None, "default")
 
 
 def test_record_writes_settings_json(tmp_path, monkeypatch):

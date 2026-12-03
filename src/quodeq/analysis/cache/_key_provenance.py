@@ -19,6 +19,7 @@ from pathlib import Path
 from quodeq.analysis.run_types import RunConfig
 from quodeq.analysis.cache.entry import quodeq_version
 from quodeq.analysis.cache.key import SCHEMA_VERSION, CacheKey, compute_key
+from quodeq.core.run.temperature import DEFAULT_TEMPERATURE, normalized
 from quodeq.analysis.fingerprint import (
     hash_file,
     hash_prompts_map,
@@ -116,12 +117,18 @@ def hash_prompts_combined(prompts_dir: Path | None) -> str:
 def model_id_from(config: RunConfig) -> str:
     """Pick the most specific model identifier available.
 
-    A set effort is part of the identifier: the same model at another effort
-    finds different things, so its cached results must not be reused.
+    A set effort and a temperature other than the default are part of the
+    identifier: the same model at another effort or temperature finds
+    different things, so its cached results must not be reused. The default
+    temperature adds nothing, so keys from before it could be set still match.
     """
     opts = config.options
     model = opts.subagent_model or opts.ai_model or "unknown"
-    return f"{model}@{opts.ai_effort}" if opts.ai_effort else model
+    model_id = f"{model}@{opts.ai_effort}" if opts.ai_effort else model
+    temperature = getattr(opts, "ai_temperature", None)
+    if temperature is None or temperature == DEFAULT_TEMPERATURE:
+        return model_id
+    return f"{model_id} temp={normalized(temperature):g}"
 
 
 def content_hash_for(
