@@ -12,4 +12,4 @@
 # Prefer hand-editing the baseline over blind regeneration, which can
 # silently absorb genuinely new dead code added in the same change.
 src/quodeq/core/events/models.py:112:has_valid_verdict
-src/quodeq/core/types/project.py:40:scan_date
+src/quodeq/core/types/project.py:43:scan_date
