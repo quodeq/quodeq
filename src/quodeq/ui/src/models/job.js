@@ -23,6 +23,7 @@
  * @property {'internal'|'external'} source  - 'internal' = launched from dashboard; 'external' = CLI/CI
  * @property {string|null}   aiProvider     - Provider this job is actually using (e.g. 'ollama', 'llamacpp')
  * @property {string|null}   aiModel        - Model this job is actually using
+ * @property {object|null}   queueWait      - Where a running job waits for the local model server ({server, ahead, aside, since, holder}); null while it holds it (see models/queueWait.js)
  */
 
 import { fromFieldSpec } from './fieldSpec.js';
@@ -60,6 +61,7 @@ const JOB_FIELDS = {
   commitSha:        [['commit_sha', 'commitSha'], null],
   originUrl:        ['originUrl', null],
   origin:           ['origin', null],
+  queueWait:        [['queue_wait', 'queueWait'], null],
 };
 
 // RunState values that have no JobStatus counterpart: the job is still going.
@@ -73,6 +75,7 @@ const RUN_STATE_IN_PROGRESS = new Set([RUN_STATE.PENDING, RUN_STATE.FINALIZING])
 const STATUS_FRAME_FIELDS = Object.freeze([
   'jobId', 'status', 'phase', 'currentDimension', 'dimensions', 'startedAt',
   'endedAt', 'deadlineAt', 'exitReason', 'aiProvider', 'aiModel', 'timeLimitS', 'commitSha',
+  'queueWait',
 ]);
 
 function timeLimitOf(raw) {

@@ -11,6 +11,7 @@ import ConsoleButton from '../../../components/ConsoleButton.jsx';
 import ScanProgressDetail from './ScanProgressDetail.jsx';
 import { computeCoverageView } from './scanProgressCoverage.js';
 import { exitReasonInfo, exitReasonWarn, isTimeLimitExit } from '../../../models/exitReason.js';
+import { queueWaitSentence } from '../../../models/queueWait.js';
 import { t } from '../../../strings/index.js';
 import { JOB_STATUS } from '../../../vocab/jobStatus.js';
 import { PERCENT } from '../../../constants.js';
@@ -67,6 +68,12 @@ export function ScanProgressBanner({ isFailed, isLost, status, progress, logs, e
   return null;
 }
 
+// A run waiting its turn on the model server: why it is not moving, and behind what.
+export function ScanProgressQueued({ job }) {
+  const sentence = queueWaitSentence(job);
+  return sentence ? <div className="scan-progress__queued" role="status">{sentence}</div> : null;
+}
+
 // One bar for this run: files done out of the files it targets.
 export function ScanProgressBar({ overallPct, isRunning }) {
   return (
@@ -111,11 +118,13 @@ export function ScanProgressActions({ detailOpen, toggleDetail, consoleOpen, tog
 // rendering here — logic unchanged from the pre-split version.
 export function ScanProgressBody({ job, status, isRunning, isFailed, isLost, progress, detailOpen, toggleDetail, consoleOpen, toggleConsole, jobId }) {
   const { overallPct } = computeCoverageView(progress);
+  const queued = Boolean(queueWaitSentence(job));
   return (
     <div className="scan-progress">
       <ScanProgressBanner isFailed={isFailed} isLost={isLost} status={status} progress={progress} logs={job.logs} exitReason={job.exitReason} />
+      <ScanProgressQueued job={job} />
       <div className="scan-progress__row">
-        <ScanProgressBar overallPct={overallPct} isRunning={isRunning} />
+        <ScanProgressBar overallPct={overallPct} isRunning={isRunning && !queued} />
         <ScanProgressActions
           detailOpen={detailOpen}
           toggleDetail={toggleDetail}

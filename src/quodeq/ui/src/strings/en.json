@@ -2612,5 +2612,16 @@
   "history.scopeIncomplete": "incomplete · {summary}",
   "history.incompleteNote": "Incomplete: {summary}. The score covers only the files read.",
   "evaluate.termIncomplete": "evaluation incomplete",
-  "evaluate.logIncomplete": "── evaluation incomplete ──"
+  "evaluate.logIncomplete": "── evaluation incomplete ──",
+  "evaluate.termQueued": "waiting for the model server",
+  "evaluate.termQueuedAside": "paused for a manual run",
+  "evaluate.queuedPill": "queued",
+  "evaluate.queuedPillTitle": "This run is waiting its turn on the local model server",
+  "evaluate.queueWaitLead": "Waiting for the model server at {server}.",
+  "evaluate.queueAsideLead": "Paused so a manual run can use the model server at {server}.",
+  "evaluate.queueHolder": "In use by {who}.",
+  "evaluate.queueHolderExclusive": "In use by {who}, an exclusive run.",
+  "evaluate.queueHolderUnnamed": "another run",
+  "evaluate.queueAheadOne": "1 run goes first.",
+  "evaluate.queueAheadMany": "{count} runs go first."
 }
