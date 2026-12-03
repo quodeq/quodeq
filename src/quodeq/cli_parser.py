@@ -94,7 +94,9 @@ def _add_evaluate_scope_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         _DRY_RUN_FLAG,
         action="store_true",
-        help="Skip AI calls and generate placeholder findings (for CI pipeline testing)",
+        help="Walk the pipeline without calling a model, then print the resolved settings. "
+             "Nothing is added to your evaluations: the run folder goes to ~/.quodeq/dry-runs, "
+             "whatever --output says",
     )
     parser.add_argument(
         "--diff-from",

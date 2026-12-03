@@ -26,6 +26,7 @@ The dashboard is one subcommand of the `quodeq` CLI. The rest run headless: scri
 - `--evidence-only` collect findings but skip scoring.
 - `--diff-from <ref>` analyze only the files changed since a git ref. Evidence only, no scores: grading part of a codebase would mislead.
 - `--output <dir>` write the run somewhere other than `~/.quodeq/evaluations`.
+- `--dry-run` walk the whole run without calling a model and print the settings it resolved (provider, model, effort, temperature and where each came from). It evaluates nothing, so it never shows up in History or the scores: its run folder, with `settings.json`, goes to `~/.quodeq/dry-runs`, whatever `--output` says.
 
 ### Exit codes of quodeq evaluate
 

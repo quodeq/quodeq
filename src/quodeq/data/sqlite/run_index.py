@@ -17,6 +17,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from quodeq.data.fs.dry_run_runs import is_legacy_dry_run
 from quodeq.data.sqlite.index_sync import delete_orphan_non_terminal_rows
 from quodeq.data.sqlite._run_index_schema import (
     SCHEMA_VERSION,  # noqa: F401 — re-export
@@ -165,7 +166,7 @@ def sync_project_dates(db: sqlite3.Connection, project_dir: Path, project_uuid: 
             )
         }
         for run_dir in _visible_subdirs(project_dir):
-            if not (run_dir / "status.json").exists():
+            if not (run_dir / "status.json").exists() or is_legacy_dry_run(run_dir):
                 continue
             run_isolated(
                 lambda: run_under_savepoint(
