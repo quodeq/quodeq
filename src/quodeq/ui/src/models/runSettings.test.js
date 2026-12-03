@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  runSettingsParts, settingsEffortText, settingsTemperatureText, settingsTemperatureValue,
+  runSettingsParts, settingsModelShort, settingsEffortText, settingsTemperatureText, settingsTemperatureValue,
 } from './runSettings.js';
 
 const local = { settings: { provider: 'ollama', models: ['qwen3:8b'], effort: 'low', temperature: 0.3, temperatureDefault: false } };
@@ -20,8 +20,9 @@ test('runSettings: a provider that takes no temperature shows none, and no effor
   assert.equal(settingsTemperatureValue(cli), null);
 });
 
-test('runSettings: a run made with several models names them all', () => {
+test('runSettings: a run made with several models names them all, or counts them when short', () => {
   assert.deepEqual(runSettingsParts(pooled), ['qwen3:8b + gemma4:26b', 'high effort', 'temperature 0']);
+  assert.equal(settingsModelShort(pooled), '2 models');
 });
 
 test('runSettings: a run with no record says nothing', () => {

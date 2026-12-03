@@ -10,6 +10,8 @@
 import { t } from '../strings/index.js';
 import { effortSummary } from '../features/settings/effortLabels.js';
 
+const ONE = 1;
+
 /** The run's recorded settings, or null. */
 export function runSettings(run) {
   const s = run?.settings;
@@ -29,6 +31,13 @@ export function settingsModels(run) {
 export function settingsModelText(run) {
   const models = settingsModels(run);
   return models.length ? models.join(t('run.settingsModelJoin')) : null;
+}
+
+/** The run's model, short: one model's name, or "2 models" (the names go in a tooltip). */
+export function settingsModelShort(run) {
+  const models = settingsModels(run);
+  if (models.length <= ONE) return models[0] || null;
+  return t('run.settingsSeveralModels', { count: models.length });
 }
 
 /** "low effort", "thinking off", or "default effort"; null without a record. */
@@ -51,6 +60,19 @@ export function settingsTemperatureText(run) {
   return runSettings(run).temperatureDefault
     ? t('run.settingsTemperatureDefault', { value })
     : t('run.settingsTemperature', { value });
+}
+
+/**
+ * The run's settings as one compact line for a list row ("low effort · temp
+ * 0.3 · qwen3:8b"), and the full words for its tooltip; null without a
+ * record. Effort and temperature lead, as what tells two runs of one model
+ * apart; a long model name is what the row cuts.
+ */
+export function runSettingsCompact(run) {
+  if (!runSettings(run)) return null;
+  const temperature = settingsTemperatureValue(run);
+  const parts = [settingsEffortText(run), temperature !== null && t('history.rowTemperature', { value: temperature }), settingsModelShort(run)];
+  return { text: parts.filter(Boolean).join(t('violations.wbDot')), title: runSettingsParts(run).join(t('violations.wbDot')) };
 }
 
 /** The parts a page lists, in order: model, effort, temperature, leaving out what the run did not record. */
