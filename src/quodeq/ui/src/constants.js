@@ -63,6 +63,7 @@ export const PROVIDER_SETTING_KEY = Object.freeze({
   MODEL: 'model',
   MODEL_ANALYSIS: 'model-analysis',
   EFFORT: 'effort',
+  TEMPERATURE: 'temperature',
   SUBAGENTS: 'subagents',
   TIME_LIMIT: 'time-limit',
   API_KEY: 'api-key',

@@ -1,7 +1,7 @@
 /**
  * The frame the local-API provider tabs (Ollama, llama.cpp, MLX) share:
  * server-status pill, the models error, the provider's own model row, the
- * effort row, the shared time-limit setting and the advanced panel. Only the
+ * effort and temperature rows, the shared time-limit setting and the advanced panel. Only the
  * model row and the provider-specific labels differ, so those are passed in.
  */
 import { useEffect, useId } from 'react';
@@ -11,6 +11,7 @@ import { t } from '../../../strings/index.js';
 import { TimeLimitSetting } from './ProviderSettings.jsx';
 import { EffortRow } from './CliProviderRows.jsx';
 import { LocalApiSubagentsRow } from './LocalApiSubagentsRow.jsx';
+import { TemperatureRow } from './TemperatureRow.jsx';
 import { useModelEffortLevels } from '../hooks/useProviderEffortLevels.js';
 
 import { PROVIDER_CLASSIFICATION } from './providerUtils.js';
@@ -88,6 +89,7 @@ export function LocalApiTabLayout({
       {modelsError && <div className="settings-row"><span className="settings-error">{modelsError}</span></div>}
       {modelRow}
       <LocalEffortRow providerId={providerId} providerLevels={providerConfig?.effort_levels} state={state} update={update} />
+      <TemperatureRow state={state} update={update} />
       {apiKeyRow}
       <TimeLimitSetting state={state} update={update} providerType={PROVIDER_CLASSIFICATION.LOCAL_API} />
       <LocalApiSubagentsRow
