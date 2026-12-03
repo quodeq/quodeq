@@ -75,6 +75,13 @@ def project_run_dirs(project_dir: Path) -> list[Path]:
     ]
 
 
+def only_legacy_dry_runs(project_dir: Path) -> bool:
+    """True when *project_dir* holds run folders and every one is an old dry
+    run (``dry_run_runs``): a project only a dry run ever created."""
+    runs = [e for e in _entries(project_dir) if e.is_dir() and not e.name.startswith(".")]
+    return bool(runs) and all(is_legacy_dry_run(e) for e in runs)
+
+
 def run_listing_stamp(run_dir: Path) -> tuple[int, int]:
     """mtimes of the two folders ``run_dimension_ids`` lists (0 when absent).
 

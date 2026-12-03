@@ -66,7 +66,7 @@ from quodeq.data.fs.run_files import (  # noqa: F401
 
 # Run-directory removal (rmtree) and reports-root fallback scanning.
 from quodeq.data.fs.run_dirs import (  # noqa: F401
-    project_run_dirs, remove_run_directory, run_dimension_ids, run_listing_stamp, scan_reports_root_for_run,
+    only_legacy_dry_runs, project_run_dirs, remove_run_directory, run_dimension_ids, run_listing_stamp, scan_reports_root_for_run,
 )
 from quodeq.data.fs.standards_scan import file_stamp, scoring_content_hash, standard_files  # noqa: F401
 

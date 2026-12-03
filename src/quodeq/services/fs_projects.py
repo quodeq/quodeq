@@ -30,6 +30,7 @@ from quodeq.services.wiring import (
     find_children,
     is_valid_repo_url,
     list_runs,
+    only_legacy_dry_runs,
     read_repository_info,
     remove_project_dir,
     repository_info_exists,
@@ -89,8 +90,9 @@ def build_project_entries_threaded(
     def _build_one(name: str) -> ProjectEntry | None:
         try:
             runs = list_runs(reports_root, name)
-            if not runs and name not in known.registered and name not in known.parents and name not in known.subprojects:
-                return None
+            if not runs and name not in known.parents and name not in known.subprojects and (
+                    name not in known.registered or only_legacy_dry_runs(reports_root / name)):
+                return None  # stray dir, or a project only an old dry run created
             return build_project_entry(
                 reports_root, name, runs, options, pre_read_info=info_by_name.get(name),
             )
