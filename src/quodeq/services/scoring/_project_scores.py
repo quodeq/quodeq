@@ -13,12 +13,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from quodeq.core.run.completeness import completeness_wire
 from quodeq.core.run.state import TERMINAL_STATES
 from quodeq.core.scoring.params import ScoringParams
 from quodeq.core.scoring.projector_scoring import GRADE_ALGO_VERSION
 from quodeq.services.dashboard import make_run_dimension_fetcher
 from quodeq.services.accumulated import compute_accumulated
+from quodeq.services.dashboard_trend import run_list_entry
 from quodeq.services.grade_formula import is_custom, load_params
 from quodeq.services.score_cache import (
     accumulated_cache_version,
@@ -194,13 +194,7 @@ def _build_project_scores(
     payload = {
         "accumulated": accumulated,
         "trend": trend,
-        "availableRuns": [
-            {
-                "runId": r.run_id, "dateLabel": r.date_label, "status": r.status,
-                **completeness_wire(r.coverage, r.incomplete_reason),
-            }
-            for r in all_runs
-        ],
+        "availableRuns": [run_list_entry(r) for r in all_runs],
         "scoring": scoring_meta,
     }
     return payload, rescore_complete[0]

@@ -22,6 +22,7 @@ from quodeq.data.fs.report_parser.external_pid import resolve_external_pid
 from quodeq.data.fs.report_parser._evidence import load_evidence_map
 from quodeq.data.fs.report_parser._evidence_sqlite import has_evaluation_db, manifest_metadata
 from quodeq.data.fs.report_parser._run_scalars import scalars_to_dimension_results
+from quodeq.core.run.settings_summary import summarize_run_settings
 from quodeq.shared.constants import EVIDENCE_DIRNAME, MANIFEST_FILENAME
 from quodeq.data.fs.report_parser._repository import (
     build_repository_info as build_repository_info,
@@ -38,6 +39,7 @@ from quodeq.data.fs.run_archive import restore_or_warn
 from quodeq.data.fs.run_cold import is_cold, is_frozen
 from quodeq.data.fs.report_files import list_report_files
 from quodeq.data.fs.run_scalars import read_scalars
+from quodeq.data.fs.run_settings_store import read_run_settings
 from quodeq.shared.validation import validate_path_segment
 
 _DEFAULT_RUN_LIMIT = 100
@@ -275,6 +277,7 @@ def list_runs(reports_root: Path, project: str, *, limit: int = _DEFAULT_RUN_LIM
         run_infos.append(RunInfo(
             run_id=entry.name, date_iso=date_iso, date_label=date_label, status=status,
             **incomplete_detail(status, raw_status),
+            settings=summarize_run_settings(read_run_settings(run_dir)),
         ))
     remember_run_dates(project, parsed)
     run_infos.sort(key=lambda r: (r.date_iso or "", r.run_id), reverse=True)

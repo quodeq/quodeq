@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Callable
 
 from quodeq.core.run.completeness import completeness_wire
+from quodeq.core.run.settings_summary import settings_wire
 from quodeq.core.run.state import RunState
 from quodeq.core.scoring.internals import score_to_grade_label
 from quodeq.core.scoring.params import ScoringParams
@@ -15,14 +16,27 @@ from quodeq.data.fs.report_parser.runs import RunInfo
 from quodeq.services.accumulated import numeric_average
 
 
+def run_list_entry(info: RunInfo) -> dict:
+    """*info* as a run list names it (``availableRuns``, Compare's runs): its
+    id, display date and status, plus what an incomplete run or a recorded
+    run adds."""
+    return {
+        "runId": info.run_id, "dateLabel": info.date_label, "status": info.status,
+        **completeness_wire(info.coverage, info.incomplete_reason),
+        **settings_wire(info.settings),
+    }
+
+
 def run_info_payload(info: RunInfo) -> RunInfoPayload:
     """*info*'s ``runId``, ``dateISO`` and ``dateLabel`` wire keys, plus
-    ``incompleteReason`` and ``coverage`` when the run is incomplete."""
+    ``incompleteReason`` and ``coverage`` when the run is incomplete and
+    ``settings`` when it recorded what it was made with."""
     return {
         "runId": info.run_id,
         "dateISO": info.date_iso,
         "dateLabel": info.date_label,
         **completeness_wire(info.coverage, info.incomplete_reason),
+        **settings_wire(info.settings),
     }
 
 
