@@ -31,3 +31,15 @@ test('runSettings: a run with no record says nothing', () => {
   assert.equal(settingsEffortText(old), null);
   assert.equal(settingsTemperatureText(old), null);
 });
+
+test('runSettings: levels and temperatures that differ between dimensions are listed, never one picked', () => {
+  const mixed = { settings: { provider: 'ollama', models: ['qwen3:8b'], effort: null, efforts: ['low', 'none'], temperatures: [0.3, 0.7] } };
+  assert.deepEqual(runSettingsParts(mixed), ['qwen3:8b', 'effort varies: low, thinking off', 'temperature varies: 0.3, 0.7']);
+  assert.equal(settingsTemperatureValue(mixed), null);
+});
+
+test('runSettings: a record without a model takes the fallback model', () => {
+  const cliDefault = { settings: { provider: 'claude', models: [], effort: null } };
+  assert.deepEqual(runSettingsParts(cliDefault, 'opus'), ['opus', 'default effort']);
+  assert.deepEqual(runSettingsParts(cliDefault), ['default effort']);
+});

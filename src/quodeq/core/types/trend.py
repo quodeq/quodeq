@@ -22,9 +22,12 @@ class RunSettingsPayload(TypedDict):
     provider: str | None
     models: list[str]
     effort: str | None
+    efforts: NotRequired[list[str]]
+    effortAsked: NotRequired[str | None]
     thinking: NotRequired[bool]
     temperature: NotRequired[float]
     temperatureDefault: NotRequired[bool]
+    temperatures: NotRequired[list[float]]
 
 
 class RunInfoPayload(TypedDict):

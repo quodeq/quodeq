@@ -60,7 +60,7 @@ from quodeq.data.fs.run_files import (  # noqa: F401
     read_run_state,
     read_run_status_json,
     remove_matching_files,
-    run_fingerprint,
+    run_fingerprint, run_settings_stamp,
     tail_run_log,
 )
 

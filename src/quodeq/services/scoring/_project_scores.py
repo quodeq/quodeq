@@ -31,7 +31,7 @@ from quodeq.services.dismissed import dismissed_keys
 from quodeq.services.suppression_keys import SuppressionKeys
 from quodeq.shared.log_sink import SHARED_LOG
 from quodeq.shared.stamp_memo import StampCache
-from quodeq.services.wiring import find_children, list_runs, run_fingerprint
+from quodeq.services.wiring import find_children, list_runs, run_fingerprint, run_settings_stamp
 from quodeq.services.scoring._accumulated_rows import (
     EMPTY_ACCUMULATED,
     AccumulatedScope,
@@ -165,10 +165,11 @@ def _payload_stamp(
     per-run content), the project's suppression state, each run's status,
     the formula flag, and the files of every run still in flight (its cache
     version only sees suppressions that touch it, yet its trend point moves
-    with every dimension it scores)."""
+    with every dimension it scores), its settings record included, since a
+    run adds what its calls sent while it runs."""
     project_dir = req.reports_root / req.project
     in_flight = tuple(
-        (r.run_id, run_fingerprint(project_dir / r.run_id))
+        (r.run_id, run_fingerprint(project_dir / r.run_id), run_settings_stamp(project_dir / r.run_id))
         for r in all_runs if r.status not in TERMINAL_STATES
     )
     return (
