@@ -13,6 +13,7 @@ import RunDimensions from './RunDimensions.jsx';
 import { dayLabel, timeLabel, scoreText, numberText } from './runFormat.js';
 import { originLabel, originUrl } from '../../../models/runOrigin.js';
 import { cancelledNote } from './cancelledRun.js';
+import { isIncompleteRun, incompleteSummary } from '../../../models/runCompleteness.js';
 
 const TAB_DIMS = 'dimensions';
 const TAB_NEW = 'new';
@@ -39,7 +40,7 @@ function Hero({ run, baseline, onOpenRun, onDelete }) {
   return (
     <div className="rl-hero">
       <GradeChip score={run.score} grade={run.grade} />
-      <span className={`rl-hero__score ${scoreColorClass(run.score)}`}>{scoreText(run.score)}</span>
+      <span className={`rl-hero__score ${scoreColorClass(run.score)}`} title={isIncompleteRun(run) ? t('run.partialScoreTitle') : undefined}>{scoreText(run.score)}</span>
       <span className="rl-hero__open">{t('history.openCount', { count: numberText(run.open) })}</span>
       <RunSevRow counts={{ critical: run.critical, major: run.majors }} deltas={severityDeltas(run, baseline)} levels={CRIT_MAJ} />
       <span className="rl-hero__actions">
@@ -63,8 +64,10 @@ function Identity({ run, throughput }) {
   return <div className="rl-idline">{parts.join(' · ')}</div>;
 }
 
-// A cancelled run says so under the hero: how it stopped, what it finished, what becomes of its work.
+// A partial run says so under the hero. A cancelled one: how it stopped, what it finished, what becomes of
+// its work. An incomplete one: how many files it read, why it left the rest, and that the score is partial.
 function CancelledNote({ run }) {
+  if (isIncompleteRun(run)) return <div className="rl-idline rl-cancelnote">{t('history.incompleteNote', { summary: incompleteSummary(run) })}</div>;
   if (!run.partial) return null;
   return <div className="rl-idline rl-cancelnote">{cancelledNote(run)}</div>;
 }

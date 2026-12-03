@@ -2586,5 +2586,18 @@
   "map.nodeSummaryOne": "{violations} violation · violations to compliance {ratio}",
   "map.nodeSummaryMany": "{violations} violations · violations to compliance {ratio}",
   "assistant.unavailableIntro": "The assistant can't start. It needs a provider and a model, both set in Settings.",
-  "assistant.openSettings": "open settings"
+  "assistant.openSettings": "open settings",
+  "run.incompleteLabel": "incomplete",
+  "run.incompleteCoverage": "{read} of {total} files",
+  "run.incompleteSeparator": ", ",
+  "run.incompleteReasonTimeLimit": "time limit",
+  "run.incompleteReasonStopped": "stopped after failures in a row",
+  "run.incompleteReasonFailures": "some files or dimensions failed",
+  "run.partialScore": "Partial score · {summary}",
+  "compare.partialScore": "Partial score: {what}",
+  "run.partialScoreTitle": "Partial score: it covers only the files this run read. Files are counted once per dimension.",
+  "history.scopeIncomplete": "incomplete · {summary}",
+  "history.incompleteNote": "Incomplete: {summary}. The score covers only the files read.",
+  "evaluate.termIncomplete": "evaluation incomplete",
+  "evaluate.logIncomplete": "── evaluation incomplete ──"
 }

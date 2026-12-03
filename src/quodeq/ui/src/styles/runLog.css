@@ -89,7 +89,7 @@
 .rl-row__time { color: var(--color-text-muted); }
 .rl-row__what { display: flex; gap: 8px; overflow: hidden; white-space: nowrap; }
 .rl-row__scope { color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; }
-.rl-row__scope--partial { font-style: italic; }
+.rl-row__scope--partial, .rl-row__score--partial { font-style: italic; }
 .rl-row__score { text-align: right; font-variant-numeric: tabular-nums; }
 .rl-moves { display: inline-grid; grid-template-columns: var(--rl-col-move) var(--rl-col-move); gap: 6px; justify-content: flex-end; font-family: var(--rl-mono); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rl-moves > span { text-align: right; }

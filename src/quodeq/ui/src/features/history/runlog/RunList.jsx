@@ -4,6 +4,7 @@ import RunLogPanel from './RunLogPanel.jsx';
 import { dayLabel, timeLabel, scoreText, PLUS, MINUS } from './runFormat.js';
 import { scopeLabel } from './runLogModel.js';
 import { originLabel } from '../../../models/runOrigin.js';
+import { isIncompleteRun } from '../../../models/runCompleteness.js';
 
 const OTHER_MODEL = 'other-model';
 const PENDING_DOTS = '··';
@@ -62,7 +63,10 @@ function useKeepSelectedInView(selectedId) {
   return ref;
 }
 
-/** A cancelled run's scope: how far it got, its finished dimensions in the tooltip and for screen readers. */
+/**
+ * A partial run's scope (cancelled, or incomplete: ran to its end with files unread): how far it got,
+ * its finished dimensions in the tooltip and for screen readers.
+ */
 function PartialScope({ run }) {
   const names = run.dims.join(DIM_SEP);
   return (
@@ -84,6 +88,16 @@ function ArchivedTag({ cold = false }) {
   );
 }
 
+/** The row's score; an incomplete run's reads as partial (it covers only the files read). */
+function RowScore({ run }) {
+  const partial = isIncompleteRun(run);
+  return (
+    <span className={`rl-row__score${partial ? ' rl-row__score--partial' : ''}`} title={partial ? t('run.partialScoreTitle') : undefined}>
+      {scoreText(run.score)}
+    </span>
+  );
+}
+
 function RunRow({ run, selected, hovered, onSelect, onHover }) {
   const origin = originLabel(run.origin);
   const cls = `rl-row${selected ? ' is-sel' : ''}${hovered ? ' is-hover' : ''}`;
@@ -93,11 +107,11 @@ function RunRow({ run, selected, hovered, onSelect, onHover }) {
       <span className="rl-row__time">{timeLabel(run.startedAt)}</span>
       <span className="rl-row__what">
         {origin && <span className="rl-row__origin">{origin}</span>}
-        {run.partial && <PartialScope run={run} />}
+        {(run.partial || isIncompleteRun(run)) && <PartialScope run={run} />}
         {(run.archived || run.cold) && <ArchivedTag cold={Boolean(run.cold)} />}
       </span>
       <Moves run={run} />
-      <span className="rl-row__score">{scoreText(run.score)}</span>
+      <RowScore run={run} />
     </button>
   );
 }
