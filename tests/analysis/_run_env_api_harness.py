@@ -11,6 +11,7 @@ import pytest
 
 from quodeq.analysis.subprocess import AnalysisConfig, run_analysis
 
+_FILES_MARK = "files: "
 _OLLAMA = {"ollama": {"type": "api", "model": "m", "api_base": "http://localhost:11434/v1"}}
 # A finding without its verbatim snippet: the answer is followed by a repair re-ask.
 _SNIPPETLESS = json.dumps({"findings": [{
@@ -42,6 +43,17 @@ class _FakeClient:
         return SimpleNamespace(choices=[SimpleNamespace(finish_reason=finish_reason, message=msg)])
 
 
+def _prompt_naming_files(**kwargs) -> str:
+    """The assembled prompt, reduced to the names of the files it carries."""
+    return _FILES_MARK + ",".join(sorted(f.name for f in kwargs["source_files"]))
+
+
+def call_files(call: dict) -> list[str]:
+    """The files one recorded model call carried (its repair re-ask keeps the prompt)."""
+    prompt = next(m["content"] for m in call["messages"] if m["content"].startswith(_FILES_MARK))
+    return prompt[len(_FILES_MARK):].split(",")
+
+
 def _run_api(
     tmp_path: Path, responses: list[str | tuple[str, str]] | None = None, provider: str = "ollama",
 ) -> list[_FakeClient]:
@@ -59,7 +71,7 @@ def _run_api(
     cfg = AnalysisConfig(ai_cmd=provider, ai_model="m", jsonl_file=tmp_path / "e.jsonl")
     configs = {provider: _OLLAMA["ollama"]}
     with patch("quodeq.analysis.subprocess.get_provider_configs", return_value=configs), \
-         patch("quodeq.analysis._api_batch.assemble_api_prompt", return_value="prompt"), \
+         patch("quodeq.analysis._api_batch.assemble_api_prompt", side_effect=_prompt_naming_files), \
          patch("openai.OpenAI", side_effect=factory):
         run_analysis(tmp_path, "unused", tmp_path / "s.stream", cfg)
     return built

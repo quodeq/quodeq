@@ -29,9 +29,11 @@ from quodeq.config.analysis_env import (
     FAILURE_STREAK_THRESHOLD_DEFAULT, agent_failure_streak_limit, ai_seed, ai_temperature,
     default_max_duration, default_max_turns, failure_streak_override,
 )
+from quodeq.config.files_per_call_env import files_per_call_error
+from quodeq.llm_bridge import get_provider_type
 from quodeq.shared.csv_values import split_csv
 from quodeq.shared.logging import log_info
-from quodeq.shared.utils import get_ai_cmd_path, get_ai_effort
+from quodeq.shared.utils import get_ai_cmd, get_ai_cmd_path, get_ai_effort
 
 from quodeq._cli_env import (
     ENV_MAX_DURATION,
@@ -46,6 +48,12 @@ if TYPE_CHECKING:
     # Annotation only — a runtime import would close the cycle, since
     # cli_evaluation imports this module.
     from quodeq.cli_evaluation import RunConfigLocals
+
+
+def run_files_per_call_error(env: Mapping[str, str]) -> str | None:
+    """Why the run's QUODEQ_FILES_PER_CALL cannot be used by its provider, or None."""
+    provider_type = get_provider_type(get_ai_cmd(dict(env)))
+    return files_per_call_error(env, provider_type=provider_type)
 
 
 @dataclass(frozen=True, slots=True)
