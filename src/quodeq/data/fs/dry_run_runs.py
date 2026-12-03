@@ -13,10 +13,14 @@ The rule, cheapest test first:
    run has logged per dimension since the flag exists and that no other
    run ever logs.
 
-A run without ``run.log`` is never taken for a dry run.
+A run without ``run.log`` is never taken for a dry run. The same rule
+recognises the dry runs under ``DRY_RUNS_DIRNAME``, which is what
+:func:`prune_dry_runs` relies on to delete nothing else.
 """
 from __future__ import annotations
 
+import shutil
+from collections import OrderedDict
 from pathlib import Path
 
 from quodeq.shared.constants import DRY_RUN_LOG_MARK, EVIDENCE_DIRNAME
@@ -27,7 +31,10 @@ _RUN_LOG = "run.log"
 _LOG_HEAD_BYTES = 64 * 1024
 _MEMO_MAX = 4096
 
-_memo: dict[tuple[str, int], bool] = {}
+# run dir -> (run.log mtime, verdict). One entry per run, so a live run
+# rewriting its log updates its entry instead of adding one; least recently
+# used runs go first once the memo is full.
+_memo: OrderedDict[str, tuple[int, bool]] = OrderedDict()
 
 
 def _evidence_all_empty(run_dir: Path) -> bool:
@@ -58,12 +65,38 @@ def is_legacy_dry_run(run_dir: Path) -> bool:
         stamp = log_path.stat().st_mtime_ns
     except OSError:
         return False
-    key = (str(run_dir), stamp)
+    key = str(run_dir)
     cached = _memo.get(key)
-    if cached is not None:
-        return cached
+    if cached is not None and cached[0] == stamp:
+        _memo.move_to_end(key)
+        return cached[1]
     verdict = _evidence_all_empty(run_dir) and _log_has_mark(log_path)
-    if len(_memo) >= _MEMO_MAX:
-        _memo.clear()
-    _memo[key] = verdict
+    _memo[key] = (stamp, verdict)
+    _memo.move_to_end(key)
+    while len(_memo) > _MEMO_MAX:
+        _memo.popitem(last=False)
     return verdict
+
+
+def _started(run_dir: Path) -> int:
+    try:
+        return (run_dir / "status.json").stat().st_mtime_ns
+    except OSError:
+        return 0
+
+
+def prune_dry_runs(project_dir: Path, keep: int) -> list[Path]:
+    """Delete all but the *keep* newest dry runs of *project_dir*; return what went.
+
+    Only for a project folder under ``DRY_RUNS_DIRNAME``. A folder the rule
+    above does not recognise as a dry run is never touched.
+    """
+    runs = [d for d in project_dir.iterdir() if d.is_dir() and is_legacy_dry_run(d)]
+    runs.sort(key=lambda d: (_started(d), d.name), reverse=True)
+    removed: list[Path] = []
+    for run_dir in runs[keep:]:
+        shutil.rmtree(run_dir, ignore_errors=True)
+        _memo.pop(str(run_dir), None)
+        if not run_dir.exists():
+            removed.append(run_dir)
+    return removed
