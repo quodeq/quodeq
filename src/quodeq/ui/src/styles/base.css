@@ -2552,3 +2552,6 @@ fieldset.gf-tab-body:disabled .gf-knob__track input { cursor: default; opacity: 
   padding: 0 var(--space-3);
 }
 
+
+/* A score an incomplete run (files left unread) fed: italic, as History's and Compare's are. */
+.score--partial { font-style: italic; }

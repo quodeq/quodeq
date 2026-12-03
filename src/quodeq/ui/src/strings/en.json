@@ -2596,6 +2596,7 @@
   "run.partialScore": "Partial score · {summary}",
   "compare.partialScoreOne": "Partial score: 1 dimension comes from an incomplete run",
   "compare.partialScore": "Partial score: {count} dimensions come from incomplete runs",
+  "compare.partialFromRun": "Partial score: it comes from an incomplete run",
   "run.partialScoreTitle": "Partial score: it covers only the files this run read. Files are counted once per dimension.",
   "history.scopeIncomplete": "incomplete · {summary}",
   "history.incompleteNote": "Incomplete: {summary}. The score covers only the files read.",

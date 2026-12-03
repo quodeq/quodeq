@@ -29,7 +29,7 @@ function SwitcherOption({ row, optionId, isActive, isCurrent, onPick, onHover })
     >
       <span className="project-switcher__name">{row.label}</span>
       {row.source === PROJECT_SOURCE.SHARED && <span className="project-switcher__remote">{t('explorer.switcherRemoteTag')}</span>}
-      <GradeChip grade={row.grade} />
+      <GradeChip grade={row.grade} partialDims={row.project?.partialDims} />
     </li>
   );
 }
