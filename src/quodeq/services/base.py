@@ -28,6 +28,7 @@ class EvaluationOptions:
     ai_model: str | None = None
     subagent_model: str | None = None
     ai_effort: str | None = None
+    ai_temperature: float | None = None  # None: the default temperature
     verify_findings: bool = True
     max_subagents: int = DEFAULT_MAX_SUBAGENTS
     time_limit: int = DEFAULT_TIME_LIMIT

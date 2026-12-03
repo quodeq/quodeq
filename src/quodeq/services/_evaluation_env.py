@@ -41,6 +41,9 @@ def build_eval_env(
     """
     base = resolve_env(env)
     built_env = {**base, "PYTHONUNBUFFERED": ENV_TRUTHY}
+    # A run started from the app uses only the temperature its request asked
+    # for, never one left in the server's own environment.
+    built_env.pop("AI_TEMPERATURE", None)
     built_env[RUN_ORIGIN_ENV] = ORIGIN_APP
     built_env["AI_CMD"] = ai_cmd
     # Validated at the API boundary (validate_ai_cmd_path); the scan
@@ -57,6 +60,8 @@ def build_eval_env(
         built_env["SUBAGENT_MODEL"] = subagent_model
     if options.ai_effort:
         built_env["AI_EFFORT"] = options.ai_effort
+    if options.ai_temperature is not None:
+        built_env["AI_TEMPERATURE"] = str(options.ai_temperature)
     if not options.verify_findings:
         built_env["QUODEQ_NO_VERIFY"] = ENV_TRUTHY
     # Always propagate the limit, including 0 (unlimited). The CLI

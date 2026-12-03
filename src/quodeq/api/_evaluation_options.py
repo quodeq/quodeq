@@ -9,6 +9,7 @@ from typing import NamedTuple
 
 from quodeq.api._evaluation_helpers import bool_flag, coerce_int, resolve_clean_scan
 from quodeq.config.ai_provider import get_api_key_secure
+from quodeq.core.run.temperature import normalized
 from quodeq.core.utils.numbers import clamp
 from quodeq.services.base import (
     DEFAULT_MAX_SUBAGENTS, DEFAULT_TIME_LIMIT, EvaluationOptions,
@@ -87,6 +88,8 @@ def build_evaluation_options(payload: dict) -> EvaluationOptions:
         ai_model=flags.ai_model,
         subagent_model=flags.subagent_model,
         ai_effort=payload.get("aiEffort") or None,
+        # Validated at the route (validate_ai_temperature): a number or absent.
+        ai_temperature=None if payload.get("aiTemperature") is None else normalized(payload["aiTemperature"]),
         verify_findings=bool_flag(payload, "verifyFindings", True),
         max_subagents=limits.max_subagents,
         time_limit=limits.time_limit,

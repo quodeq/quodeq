@@ -17,6 +17,7 @@ from quodeq.api._evaluation_helpers import (
     validate_ai_cmd_path,
     validate_ai_effort,
     validate_ai_model,
+    validate_ai_temperature,
     clean_scan_conflict_error,
 )
 from quodeq.api._evaluation_options import build_evaluation_options
@@ -35,6 +36,7 @@ from quodeq.api.helpers import (
     validate_evaluation_payload,
 )
 from quodeq.shared.serialization import to_camel_dict
+from quodeq.shared.utils import get_ai_cmd
 from quodeq.shared.validation import relative_scope_error
 from quodeq.assistant import get_provider_configs
 from quodeq.api.routes_common import reports_dir
@@ -69,10 +71,14 @@ def _validate_start_payload(payload: dict) -> Response | tuple[Response, int] | 
     )
     if model_error is not None:
         return model_error
-    return validate_ai_effort(
+    effort_error = validate_ai_effort(
         ai_cmd, payload.get("aiEffort") or None, get_provider_configs(),
         model=payload.get("aiModel") or None, subagent_model=payload.get("subagentModel") or None,
     )
+    if effort_error is not None:
+        return effort_error
+    # The provider the run will use: without aiCmd, the server's default.
+    return validate_ai_temperature(ai_cmd or get_ai_cmd(), payload.get("aiTemperature"))
 
 
 @dataclass(frozen=True)
