@@ -45,3 +45,11 @@ test('the run origin arrives from the REST job', () => {
   assert.deepEqual(createJob({ jobId: 'j', origin }).origin, origin);
   assert.equal(createJob({ jobId: 'j' }).origin, null);
 });
+
+test('a queue wait arrives from the REST job and from a status frame, and a frame without one clears it', () => {
+  const wait = { server: 'http://localhost:11434', ahead: 1, aside: false, since: 's' };
+  assert.deepEqual(createJob({ jobId: 'j', queueWait: wait }).queueWait, wait);
+  const queued = applyStatusFrame(createJob({ jobId: 'j' }), { state: 'running', queue_wait: wait });
+  assert.deepEqual(queued.queueWait, wait);
+  assert.equal(applyStatusFrame(queued, { state: 'running', phase: 'analyzing' }).queueWait, null);
+});

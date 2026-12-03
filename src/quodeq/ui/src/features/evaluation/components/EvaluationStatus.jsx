@@ -17,6 +17,7 @@ import { jobStatusLabel } from '../../../strings/labels.js';
 import { JOB_STATUS, JOB_TERMINAL } from '../../../vocab/jobStatus.js';
 import { EVAL_DISMISS_ACTION } from '../evaluationVocab.js';
 import { isIncompleteRun, incompleteSummary } from '../../../models/runCompleteness.js';
+import { queueWaitOf, queueTermName } from '../../../models/queueWait.js';
 
 // A cancelled/failed job whose run hit its time budget is not an error:
 // the header must agree with the coverage banner below it, which already
@@ -96,6 +97,8 @@ function StatusMark({ job, progress }) {
   // A run whose folder vanished ended in a way nobody recorded here: a
   // neutral "ended", never a guessed "complete" or the red "lost".
   if (job.vanished) return <span className="eval-run-pill eval-run-pill--neutral">{t('evaluate.endedPill')}</span>;
+  // A run waiting its turn on the model server is not moving: no pulsing dot.
+  if (queueWaitOf(job)) return <span className="eval-run-pill eval-run-pill--neutral" title={t('evaluate.queuedPillTitle')}>{t('evaluate.queuedPill')}</span>;
   return <RunPill status={job.status} exitReason={job.exitReason} progress={progress} />;
 }
 
@@ -131,7 +134,7 @@ function JobActions({ job, progress, onDismiss, onCancel }) {
 }
 
 function JobHeader({ job, progress, onDismiss, onCancel }) {
-  const name = job.vanished ? t('evaluate.termEnded') : termNameForStatus(job.status, job.exitReason, progress);
+  const name = job.vanished ? t('evaluate.termEnded') : queueTermName(job) ?? termNameForStatus(job.status, job.exitReason, progress);
   return (
     <PageToolbar title={t('evaluate.pageTitle')} subject={name} badge={<><StatusMark job={job} progress={progress} /><ExternalTag job={job} progress={progress} /></>}>
       <JobActions job={job} progress={progress} onDismiss={onDismiss} onCancel={onCancel} />
