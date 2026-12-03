@@ -10,7 +10,6 @@ or the spawned argv.
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -19,48 +18,9 @@ import pytest
 
 from quodeq.analysis.subprocess import AnalysisConfig, run_analysis
 
-_OLLAMA = {"ollama": {"type": "api", "model": "m", "api_base": "http://localhost:11434/v1"}}
+from ._run_env_api_harness import _OLLAMA, _SNIPPETLESS, _run_api
+
 _CLAUDE = {"claude": {"type": "cli", "base_args": "--claude-entry", "supports_tools": False}}
-
-
-class _FakeClient:
-    """OpenAI-compatible stand-in: records the constructor and create kwargs."""
-
-    def __init__(self, responses: list[str], **kwargs):
-        self.kwargs = kwargs
-        self.calls: list[dict] = []
-        self._responses = responses
-        self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        return False
-
-    def _create(self, **kwargs):
-        self.calls.append(kwargs)
-        content = self._responses[min(len(self.calls), len(self._responses)) - 1]
-        msg = SimpleNamespace(content=content)
-        return SimpleNamespace(choices=[SimpleNamespace(finish_reason="stop", message=msg)])
-
-
-def _run_api(tmp_path: Path, responses: list[str] | None = None) -> list[_FakeClient]:
-    """Drive ``run_analysis`` down the API path to the (faked) OpenAI client."""
-    pytest.importorskip("openai", reason="requires the openai SDK")
-    (tmp_path / "main.py").write_text("x = 1\n")
-    built: list[_FakeClient] = []
-
-    def factory(**kwargs):
-        built.append(_FakeClient(responses or ['{"findings": []}'], **kwargs))
-        return built[-1]
-
-    cfg = AnalysisConfig(ai_cmd="ollama", ai_model="m", jsonl_file=tmp_path / "e.jsonl")
-    with patch("quodeq.analysis.subprocess.get_provider_configs", return_value=_OLLAMA), \
-         patch("quodeq.analysis._api_batch.assemble_api_prompt", return_value="prompt"), \
-         patch("openai.OpenAI", side_effect=factory):
-        run_analysis(tmp_path, "unused", tmp_path / "s.stream", cfg)
-    return built
 
 
 class TestApiCallSettingsReachTheClient:
@@ -97,13 +57,9 @@ class TestApiCallSettingsReachTheClient:
             _run_api(tmp_path)
 
     def test_disable_finding_repair(self, tmp_path, monkeypatch):
-        snippetless = json.dumps({"findings": [{
-            "req": "B-2", "t": "violation", "file": "main.py", "line": 1,
-            "severity": "minor", "w": "x", "reason": "r",
-        }]})
-        assert len(_run_api(tmp_path, [snippetless])[0].calls) == 2  # repair re-ask
+        assert len(_run_api(tmp_path, [_SNIPPETLESS])[0].calls) == 2  # repair re-ask
         monkeypatch.setenv("QUODEQ_DISABLE_FINDING_REPAIR", "1")
-        assert len(_run_api(tmp_path, [snippetless])[0].calls) == 1
+        assert len(_run_api(tmp_path, [_SNIPPETLESS])[0].calls) == 1
 
 
 def _spawned_argv(tmp_path: Path, cfg: AnalysisConfig) -> list[str]:

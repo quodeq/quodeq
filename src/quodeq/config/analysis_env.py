@@ -7,10 +7,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from quodeq.core.run import temperature as _temperature
 from quodeq.shared import env_int
 from quodeq.shared.constants import ENV_TRUTHY
 from quodeq.shared.env_resolve import resolve_env
 from quodeq.shared.csv_values import split_csv
+from quodeq.shared.utils import get_ai_cmd
 
 
 def failure_streak_override(env: Mapping[str, str] | None = None) -> int | None:
@@ -69,6 +71,52 @@ def context_size_override(env: Mapping[str, str] | None = None) -> int | None:
     caller; this only resolves the raw override.
     """
     return _digits_override("QUODEQ_CONTEXT_SIZE", env)
+
+
+# The run's sampling temperature (AI_TEMPERATURE). The rules (default,
+# range, which providers take one) are ``core.run.temperature``.
+DEFAULT_TEMPERATURE = _temperature.DEFAULT_TEMPERATURE
+
+
+def ai_temperature(env: Mapping[str, str] | None = None) -> float | None:
+    """Return the run's AI_TEMPERATURE, or None when it is unset or blank.
+
+    Set from the evaluate request's ``aiTemperature`` for a local model
+    server; None leaves calls on DEFAULT_TEMPERATURE. A set value that is not
+    a temperature raises ValueError: a run must never quietly fall back to the
+    default while the operator believes it used another temperature. The CLI
+    checks first (``ai_temperature_error``) and exits with a usage error.
+    """
+    raw = resolve_env(env).get("AI_TEMPERATURE", "").strip()
+    if not raw:
+        return None
+    value = _temperature.parse_temperature(raw)
+    if value is None:
+        raise ValueError(_not_a_temperature(raw))
+    return value
+
+
+def _not_a_temperature(raw: str) -> str:
+    return (
+        f"AI_TEMPERATURE={raw!r} is not a temperature. Set a number {_temperature.range_text()}, "
+        f"or unset it for the default {DEFAULT_TEMPERATURE:g}."
+    )
+
+
+def ai_temperature_error(env: Mapping[str, str] | None = None) -> str | None:
+    """Why the AI_TEMPERATURE that is set cannot be used by the run's provider,
+    or None when it is unset, blank or valid for it."""
+    environ = resolve_env(env)
+    raw = environ.get("AI_TEMPERATURE", "").strip()
+    if not raw:
+        return None
+    provider = get_ai_cmd(dict(environ))
+    if not _temperature.takes_temperature(provider):
+        return (
+            f"AI_TEMPERATURE is set, but {provider} takes no temperature. Only the local "
+            f"model servers do ({_temperature.providers_text()}). Unset it for this provider."
+        )
+    return None if _temperature.parse_temperature(raw) is not None else _not_a_temperature(raw)
 
 
 DEFAULT_MAX_TURNS_DEFAULT = 200
