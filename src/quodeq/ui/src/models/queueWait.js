@@ -30,6 +30,17 @@ export function queueTermName(job) {
   return t(wait.aside ? 'evaluate.termQueuedAside' : 'evaluate.termQueued');
 }
 
+/**
+ * One word for a waiting run where a tile, a feed row or the topbar chip
+ * would otherwise say it is analyzing or scanning: "waiting", or "paused"
+ * for a run that stepped aside. Null when it is not waiting.
+ */
+export function queueShortName(job) {
+  const wait = queueWaitOf(job);
+  if (!wait) return null;
+  return t(wait.aside ? 'evaluate.queuedShortAside' : 'evaluate.queuedShort');
+}
+
 /** Who holds the server, in a few words; null when the line shows no holder. */
 function holderText(holder) {
   if (!holder) return null;

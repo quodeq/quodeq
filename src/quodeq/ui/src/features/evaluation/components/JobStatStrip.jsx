@@ -9,6 +9,7 @@ import { defaultRateSampleStore } from './rateSampleStore.js';
 import { useEvaluationProgress } from '../hooks/useEvaluationProgress.js';
 import { useRunElapsed } from '../hooks/useRunElapsed.js';
 import { JOB_TERMINAL } from '../../../vocab/jobStatus.js';
+import { queueShortName } from '../../../models/queueWait.js';
 import { DIM_STATE } from '../../../vocab/dimState.js';
 
 // JOB_TERMINAL includes 'lost': a lost job is no longer tracked.
@@ -51,6 +52,7 @@ function computeJobStatCells({ jobId, job, progress, liveViolations, isTerminal,
     // whether its time budget ran out.
     exitReason: job.exitReason ?? progress?.exitReason,
     dimCycle: buildDimensionCycle(progress),
+    queueName: queueShortName(job),
     sevCounts: sumSeverities(liveViolations),
     scanMode: deriveScanMode(progress),
     budgetS: progress?.budgetS ?? job.timeLimitS ?? 0,
@@ -92,7 +94,7 @@ export default function JobStatStrip({ job, liveViolations, hiddenCarriedCount =
   const cells = useMemo(
     () => computeJobStatCells({ jobId, job, progress, liveViolations, isTerminal, elapsedS, hiddenCarriedCount, rateStore }),
     // `elapsedS` advances once per second via useRunElapsed; the sample store is read (not a dep).
-    [jobId, job?.status, job?.exitReason, isTerminal, progress, liveViolations, hiddenCarriedCount, elapsedS, rateStore],
+    [jobId, job?.status, job?.exitReason, job?.queueWait, isTerminal, progress, liveViolations, hiddenCarriedCount, elapsedS, rateStore],
   );
 
   if (!jobId) return null;

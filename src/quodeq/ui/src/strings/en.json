@@ -2616,6 +2616,8 @@
   "evaluate.logIncomplete": "── evaluation incomplete ──",
   "evaluate.termQueued": "waiting for the model server",
   "evaluate.termQueuedAside": "paused for a manual run",
+  "evaluate.queuedShort": "waiting",
+  "evaluate.queuedShortAside": "paused",
   "evaluate.queuedPill": "queued",
   "evaluate.queuedPillTitle": "This run is waiting its turn on the local model server",
   "evaluate.queueWaitLead": "Waiting for the model server at {server}.",
