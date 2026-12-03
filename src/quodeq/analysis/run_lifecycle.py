@@ -16,7 +16,7 @@ Intended usage:
         do_work()
         ctx.transition_to_finalizing()
         finalize()
-    # On normal exit: status.json state=done.
+    # On normal exit: status.json state=done (+ incomplete_reason when files were left unread).
     # On exception:   state=failed (+ exit_reason).
     # On signal:      state=cancelled (+ exit_reason=signal_*).
     # On atexit:      state=cancelled (+ exit_reason=atexit_unfinalized) if still non-terminal.
@@ -33,6 +33,7 @@ from typing import Any
 
 from quodeq.shared import cancellation
 from quodeq.analysis.errors import provider_exit_reason
+from quodeq.core.run.completeness import incomplete_reason
 from quodeq.core.run.coverage import Coverage, run_coverage
 from quodeq.core.run.exit_reason import ExitReason
 from quodeq.core.run.origin import RunOrigin
@@ -158,11 +159,18 @@ class RunLifecycleContext:
         # skipped dims are dropped from the run average, and they tend to
         # be the ones late in the order, not a random sample.
         skipped = mark_unfinished_dims_incomplete(self._run_dir, "not_reached", log=_logger)
-        self._transition(
-            RunState.DONE,
-            exit_reason=self._pending_exit_reason
+        self._finish(
+            self._pending_exit_reason
             or ("incomplete_dimensions" if skipped else None)
             or _early_stop_reason(self._run_dir),
+        )
+
+    def _finish(self, exit_reason: str | None) -> None:
+        """End a run that ran to its end: done, with the reason it is
+        incomplete when it left files unread."""
+        self._transition(
+            RunState.DONE, exit_reason=exit_reason,
+            incomplete_reason=incomplete_reason(self._status.coverage, exit_reason),
         )
 
     def _exit_system_exit(self) -> None:
@@ -176,7 +184,7 @@ class RunLifecycleContext:
         """
         if self._current_state != RunState.FINALIZING:
             self._transition(RunState.FINALIZING)
-        self._transition(RunState.DONE, exit_reason=self._pending_exit_reason)
+        self._finish(self._pending_exit_reason)
 
     def _exit_circuit_breaker(self) -> None:
         """Circuit breaker tripped — auto-protection, not user cancel. Distinct
@@ -261,13 +269,17 @@ class RunLifecycleContext:
 
     # ---- Internals ---------------------------------------------------------
 
-    def _transition(self, new_state: RunState, *, exit_reason: str | None = None) -> None:
+    def _transition(
+        self, new_state: RunState, *, exit_reason: str | None = None, incomplete_reason: str | None = None,
+    ) -> None:
         validate_transition(self._current_state, new_state)
         self._current_state = new_state
-        self._write(new_state, exit_reason=exit_reason)
+        self._write(new_state, exit_reason=exit_reason, incomplete_reason=incomplete_reason)
 
-    def _write(self, state: RunState, *, exit_reason: str | None = None) -> None:
-        self._status.write(state, exit_reason=exit_reason)
+    def _write(
+        self, state: RunState, *, exit_reason: str | None = None, incomplete_reason: str | None = None,
+    ) -> None:
+        self._status.write(state, exit_reason=exit_reason, incomplete_reason=incomplete_reason)
 
     def _handle_signal(self, signum: int, _frame: Any) -> None:
         """Write CANCELLED status, close out unfinished dims, then re-raise as SystemExit."""

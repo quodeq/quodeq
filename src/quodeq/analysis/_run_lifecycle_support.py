@@ -85,7 +85,9 @@ class StatusWriter:
         self.coverage: Coverage | None = None
         self._write_status = write_status
 
-    def write(self, state: RunState, *, exit_reason: str | None = None) -> None:
+    def write(
+        self, state: RunState, *, exit_reason: str | None = None, incomplete_reason: str | None = None,
+    ) -> None:
         status = RunStatus(
             state=state,
             job_id=self.job_id,
@@ -103,6 +105,7 @@ class StatusWriter:
             origin=self.origin,
             grade_algo_version=GRADE_ALGO_VERSION,
             coverage=self.coverage,
+            incomplete_reason=incomplete_reason,
         )
         self._write_status(self.run_dir, status)
 
