@@ -97,9 +97,14 @@ def gather_source_files(work_dir: Path) -> list[Path]:
     # Prioritize code files over markup
     code_files = [f for f in filtered if f.suffix in _CODE_EXTS]
     markup_files = [f for f in filtered if f.suffix in _MARKUP_EXTS]
-    # Within each group, sort by size (moderate files first — not too small, not too big)
-    code_files.sort(key=lambda f: stat_cache[f], reverse=True)
-    markup_files.sort(key=lambda f: stat_cache[f], reverse=True)
+    # Within each group, largest first, ties by path: the walk's listing
+    # order is not stable, and this order decides which files share a call.
+
+    def _size_then_path(f: Path) -> tuple[int, str]:
+        return -stat_cache[f], f.relative_to(work_dir).as_posix()
+
+    code_files.sort(key=_size_then_path)
+    markup_files.sort(key=_size_then_path)
 
     # Fill up to the prompt char budget
     selected: list[Path] = []
