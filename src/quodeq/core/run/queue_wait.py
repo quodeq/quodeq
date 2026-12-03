@@ -9,6 +9,7 @@ whether the run stepped aside for a manual run mid-run.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -62,3 +63,27 @@ def queue_wait_to_dict(wait: QueueWait) -> dict[str, Any]:
         out["holder"] = {"label": h.label, "pid": h.pid, "exclusive": h.exclusive, "since": h.since}
     return out
 
+
+def _holder_from_dict(d: Any) -> QueueHolderInfo | None:
+    if not isinstance(d, Mapping):
+        return None
+    try:
+        return QueueHolderInfo(
+            label=str(d.get("label", "")), pid=int(d["pid"]), exclusive=bool(d.get("exclusive", False)),
+            since=str(d.get("since", "")),
+        )
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None
+
+
+def queue_wait_from_dict(d: Any) -> QueueWait | None:
+    """The wait a status.json block or a marker carries; None for a missing or unreadable one."""
+    if not isinstance(d, Mapping):
+        return None
+    try:
+        return QueueWait(
+            server=str(d["server"]), ahead=max(0, int(d.get("ahead", 0))), aside=bool(d.get("aside", False)),
+            since=str(d.get("since", "")), holder=_holder_from_dict(d.get("holder")),
+        )
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return None

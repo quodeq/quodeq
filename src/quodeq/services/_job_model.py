@@ -16,6 +16,7 @@ import re
 from typing import TYPE_CHECKING, Callable, Protocol, runtime_checkable
 
 from quodeq.core.run.job_status import JobStatus
+from quodeq.core.run.queue_wait import QueueWait
 from quodeq.core.types import JobSnapshot
 from quodeq.shared.clock import utc_now_iso
 from quodeq.shared.constants import CC_MARKER_KEY
@@ -122,6 +123,8 @@ class Job:
     # completions and plain failures. Lets the UI tell a time-budget kill
     # apart from a real failure.
     exit_reason: str | None = None
+    # Where the job waits for the local model server (the queue_wait marker).
+    queue_wait: QueueWait | None = None
 
     def to_dict(self) -> JobSnapshot:
         """Return a frozen snapshot of the current job state."""
@@ -143,6 +146,7 @@ class Job:
             ai_model=self.ai_model,
             time_limit_s=self.time_limit_s,
             exit_reason=self.exit_reason,
+            queue_wait=self.queue_wait if self.status == JobStatus.RUNNING else None,
         )
 
 

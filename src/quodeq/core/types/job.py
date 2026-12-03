@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from quodeq.core.run.origin import RunOrigin
+from quodeq.core.run.queue_wait import QueueWait
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,3 +41,6 @@ class JobSnapshot:
     origin_url: str | None = None
     # Where the run came from (a CI workflow or the CLI), when it recorded it.
     origin: RunOrigin | None = None
+    # Where a running job waits for the local model server; None while it
+    # holds it, was never queued, or has ended (dropped from the payload).
+    queue_wait: QueueWait | None = None

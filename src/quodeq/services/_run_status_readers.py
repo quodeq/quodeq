@@ -18,6 +18,7 @@ from pathlib import Path
 
 from quodeq.core.run.job_status import is_external_job_id
 from quodeq.core.run.origin import RunOrigin
+from quodeq.core.run.queue_wait import QUEUE_WAIT_KEY, QueueWait, queue_wait_from_dict
 from quodeq.core.run.state import TERMINAL_STATES
 from quodeq.core.types.job import JobSnapshot
 from quodeq.services.wiring import read_repository_info, read_run_state, read_run_status_json, tail_run_log  # noqa: F401
@@ -156,6 +157,7 @@ class StatusFields:
     time_limit_s: int | None = None
     commit_sha: str | None = None
     origin: RunOrigin | None = None
+    queue_wait: QueueWait | None = None
 
 
 def _read_enriched_status_fields(run_dir: Path, *, with_logs: bool = True) -> StatusFields:
@@ -183,6 +185,7 @@ def _read_enriched_status_fields(run_dir: Path, *, with_logs: bool = True) -> St
         time_limit_s=_time_limit_from_data(data),
         commit_sha=_commit_from_data(data),
         origin=RunOrigin.from_dict((data or {}).get("origin")),
+        queue_wait=queue_wait_from_dict((data or {}).get(QUEUE_WAIT_KEY)),
     )
 
 
@@ -234,4 +237,5 @@ def build_job_snapshot(row: "_run_index.RunRow", *, with_logs: bool = True) -> J
         commit_sha=row.commit_sha or fields.commit_sha,
         origin_url=read_origin_url(run_dir) if run_dir else None,
         origin=origin,
+        queue_wait=fields.queue_wait,
     )
