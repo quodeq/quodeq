@@ -16,7 +16,7 @@ from quodeq.core.evidence.model import Evidence
 from quodeq.core.observability import NULL_LOG, LogSink
 
 # Re-exports from split modules -- keep the public API stable
-from quodeq.analysis.subagents.source_files import list_source_files
+from quodeq.analysis.subagents.source_files import list_queue_files, list_source_files  # noqa: F401 -- list_source_files re-export
 from quodeq.analysis.subagents._prompts import build_subagent_prompt
 from quodeq.analysis.subagents._pool_launcher import (  # noqa: F401
     LaunchPoolParams,
@@ -108,7 +108,9 @@ def process_dimension_with_subagents(
     log = callbacks.log
     evidence_dir = config.work_dir or config.src
 
-    files, extensions, _excluded = list_source_files(config, dim_id)
+    listing = list_queue_files(config, dim_id)
+    files, extensions = listing.files, listing.extensions
+    config.previous_run_ranked[dim_id] = listing.previous_run_ranked
     if not files:
         log.warning(
             f"[{idx}/{ctx.total}] {dim_id} -- no source files for subagent queue"

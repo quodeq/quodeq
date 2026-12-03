@@ -18,6 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from quodeq.core.run.job_status import external_job_id
+from quodeq.data.fs.dry_run_runs import is_legacy_dry_run
 from quodeq.data.sqlite.index_sync import (
     check_stale_and_promote,
     status_mtime_ns,
@@ -68,7 +69,14 @@ def sync_one_run(
     cached_mtimes: dict[str, int | None] | None = None,
 ) -> None:
     """Sync one run's row. Raises whatever the status-backed or legacy sync
-    path raises -- see :func:`_sync_status_backed_run`."""
+    path raises -- see :func:`_sync_status_backed_run`.
+
+    A dry run an older release left among the runs gets no row, and loses
+    the one an earlier sync gave it (``dry_run_runs``); its folder stays.
+    """
+    if is_legacy_dry_run(run_dir):
+        db.execute("DELETE FROM runs WHERE job_id = ?", (external_job_id(run_id),))
+        return
     status_path = run_dir / "status.json"
     if status_path.exists():
         _sync_status_backed_run(
