@@ -14,6 +14,7 @@ import { dayLabel, timeLabel, scoreText, numberText } from './runFormat.js';
 import { originLabel, originUrl } from '../../../models/runOrigin.js';
 import { cancelledNote } from './cancelledRun.js';
 import { isIncompleteRun, incompleteSummary } from '../../../models/runCompleteness.js';
+import { runSettingsParts } from '../../../models/runSettings.js';
 
 const TAB_DIMS = 'dimensions';
 const TAB_NEW = 'new';
@@ -120,11 +121,19 @@ function Tabs({ run, diff, view, onTab }) {
   );
 }
 
+/**
+ * Model, effort and temperature as the run recorded them. The run log's
+ * model stands in whenever the record names none, and alone for a run that recorded nothing.
+ */
+function detailSettings(run) {
+  return runSettingsParts(run, run.model || null);
+}
+
 /** The selected run: hero, identity, tabs and the dimensions or findings body. */
 export default function RunDetail({ run, baseline, diff, throughput, tab, onTab, onOpenRun, onOpenFinding, onOpenDimension, onDelete }) {
   const view = tabView(run, diff, tab);
   const resolved = view.active === TAB_RESOLVED;
-  const head = [originLabel(run.origin), run.model].filter(Boolean).join(' · ');
+  const head = [originLabel(run.origin), ...detailSettings(run)].filter(Boolean).join(' · ');
   return (
     <RunLogPanel label={t('history.runLabel', { date: stamp(run.startedAt) })} stats={head} className="rl-detail" foot={<Foot run={run} baseline={baseline} diff={diff} />}>
       <div className="rl-detail__body">

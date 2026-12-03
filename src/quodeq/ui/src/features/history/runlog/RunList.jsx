@@ -5,6 +5,7 @@ import { dayLabel, timeLabel, scoreText, PLUS, MINUS } from './runFormat.js';
 import { scopeLabel } from './runLogModel.js';
 import { originLabel } from '../../../models/runOrigin.js';
 import { isIncompleteRun } from '../../../models/runCompleteness.js';
+import { runSettingsCompact } from '../../../models/runSettings.js';
 
 const OTHER_MODEL = 'other-model';
 const PENDING_DOTS = '··';
@@ -98,6 +99,13 @@ function RowScore({ run }) {
   );
 }
 
+/** What the run was made with, compact (model, effort, temperature); nothing for a run that recorded none. */
+function RowSettings({ run }) {
+  const settings = runSettingsCompact(run, run.model || null);
+  if (!settings) return null;
+  return <span className="rl-row__settings" title={settings.title}>{settings.text}</span>;
+}
+
 function RunRow({ run, selected, hovered, onSelect, onHover }) {
   const origin = originLabel(run.origin);
   const cls = `rl-row${selected ? ' is-sel' : ''}${hovered ? ' is-hover' : ''}`;
@@ -109,6 +117,7 @@ function RunRow({ run, selected, hovered, onSelect, onHover }) {
         {origin && <span className="rl-row__origin">{origin}</span>}
         {(run.partial || isIncompleteRun(run)) && <PartialScope run={run} />}
         {(run.archived || run.cold) && <ArchivedTag cold={Boolean(run.cold)} />}
+        <RowSettings run={run} />
       </span>
       <Moves run={run} />
       <RowScore run={run} />

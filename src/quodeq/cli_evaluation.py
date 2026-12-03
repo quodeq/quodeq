@@ -78,6 +78,7 @@ from quodeq.analysis.effort import run_effort_error
 from quodeq.config.analysis_env import ai_seed_error, ai_temperature_error
 from quodeq.core.run.exit_code import RunExitCode
 from quodeq.cli_server_queue import queue_args_error
+from quodeq.cli_dry_run import is_dry_run, report_dry_run, route_dry_run_output
 from quodeq.llm_bridge.thinking_levels import model_thinking_values
 
 
@@ -218,7 +219,7 @@ def _check_evaluate_args(args: argparse.Namespace) -> int | None:
         log_error(queue_error)
         return RunExitCode.BAD_ARGUMENTS
 
-    if not getattr(args, "dry_run", False):
+    if not is_dry_run(args):
         try:
             check_evaluate_prereqs(env=cli_environ())
         except RuntimeError as exc:
@@ -241,6 +242,7 @@ def run_evaluate(args: argparse.Namespace) -> int:
     if diff_from_error is not None:
         return diff_from_error
 
+    route_dry_run_output(args)  # a dry run evaluates nothing: never into the evaluations folder
     try:
         paths = setup_run_dirs(args, inputs.src)
     except Exception:
@@ -250,7 +252,10 @@ def run_evaluate(args: argparse.Namespace) -> int:
         raise
     result = run_pipeline_with_cleanup(args, inputs, paths)
     _, _evidence_dir, evaluation_dir = paths
-    return finalize_run_evaluate(args, evaluation_dir, result)
+    exit_code = finalize_run_evaluate(args, evaluation_dir, result)
+    if is_dry_run(args):
+        report_dry_run(evaluation_dir.parent)
+    return exit_code
 
 
 _DIFF_EVAL_DEFAULT_TIME_LIMIT_S = 300  # CI diff review's own default; distinct from the CLI's DEFAULT_TIME_LIMIT

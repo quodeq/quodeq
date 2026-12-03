@@ -21,7 +21,7 @@ from quodeq.core.evidence.model import Evidence
 from quodeq.core.run.dimensions import DimState
 from quodeq.core.evidence.merge import merge_evidence
 from quodeq.analysis.runner_markers import emit_marker
-from quodeq.shared.constants import CC_PHASE_ANALYZING, CC_PHASE_ANALYZING_START, CC_PHASE_SCORING, CC_PHASE_SETUP
+from quodeq.shared.constants import DRY_RUN_LOG_MARK, CC_PHASE_ANALYZING, CC_PHASE_ANALYZING_START, CC_PHASE_SCORING, CC_PHASE_SETUP
 from quodeq.shared.clock import ISO_SECONDS, utc_now_iso
 from quodeq.shared.logging import log_info
 from quodeq.shared.log_sink import SHARED_LOG
@@ -51,7 +51,7 @@ def _dry_run_dimension(
     """
     safe_write_dim_state(
         scope.run_dir, dimension, DimTransition(DimState.RUNNING), log=SHARED_LOG)
-    log_info(f"→ [{idx}/{scope.total}] Dry-run: skipping AI call for {dimension}")
+    log_info(f"→ [{idx}/{scope.total}] {DRY_RUN_LOG_MARK} {dimension}")
     emit_marker(CC_PHASE_ANALYZING, dimension=dimension)
     ev = Evidence(
         repository=str(config.src),

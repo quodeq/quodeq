@@ -108,7 +108,7 @@ export default function RunLogPage({ project, shared = false, trend, partialRuns
     return <RunLogFrame {...frame}><NoRunsYet loading={loading} error={error} onRetry={refetch} /></RunLogFrame>;
   }
   const filterBar = (
-    <RunFilters rows={runs} origin={filters.origin} model={filters.model} onOrigin={filters.setOrigin} onModel={filters.setModel} shown={rows.length} />
+    <RunFilters rows={runs} filters={filters.filters} onChange={filters.set} shown={rows.length} />
   );
   // Built here, so a hover (state inside RunLogBody) does not re-render it.
   const detail = selected && (

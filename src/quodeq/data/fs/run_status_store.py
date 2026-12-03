@@ -26,6 +26,7 @@ from quodeq.core.run.state import (  # noqa: F401 — re-exported API
     UnsupportedSchemaError,
     validate_transition,
 )
+from quodeq.core.run.queue_wait import QUEUE_WAIT_KEY, queue_wait_to_dict
 from quodeq.data.fs.run_artifacts import replace_json_file
 from quodeq.shared.clock import ISO_SECONDS, utc_now_iso
 
@@ -79,6 +80,8 @@ def _build_status_payload(status: RunStatus) -> dict[str, Any]:
         payload["coverage"] = status.coverage.to_dict()
     if status.incomplete_reason is not None:
         payload["incomplete_reason"] = status.incomplete_reason
+    if status.queue_wait is not None and status.state not in TERMINAL_STATES:
+        payload[QUEUE_WAIT_KEY] = queue_wait_to_dict(status.queue_wait)
     return payload
 
 

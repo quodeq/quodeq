@@ -57,9 +57,9 @@ def test_count_only_never_prioritizes(tmp_path: Path, monkeypatch) -> None:
     config = _config(tmp_path)
 
     def boom(*_a, **_kw):
-        raise AssertionError("prioritize_files called on the estimates path")
+        raise AssertionError("rank_files called on the estimates path")
 
-    monkeypatch.setattr(source_files, "prioritize_files", boom)
+    monkeypatch.setattr(source_files, "rank_files", boom)
     result = compute_dim_estimates(config, DIMS, count_only=True)
 
     assert result["security"]["total"] == len(FILES)
@@ -68,13 +68,13 @@ def test_count_only_never_prioritizes(tmp_path: Path, monkeypatch) -> None:
 def test_pipeline_estimates_still_prioritize(tmp_path: Path, monkeypatch) -> None:
     config = _config(tmp_path)
     seen: list[str] = []
-    real = source_files.prioritize_files
+    real = source_files.rank_files
 
     def spy(files, src, dim_id, **kw):
         seen.append(dim_id)
         return real(files, src, dim_id, **kw)
 
-    monkeypatch.setattr(source_files, "prioritize_files", spy)
+    monkeypatch.setattr(source_files, "rank_files", spy)
     compute_dim_estimates(config, DIMS)
 
     assert seen == DIMS

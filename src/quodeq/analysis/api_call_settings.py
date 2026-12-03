@@ -12,6 +12,7 @@ from typing import Any
 from quodeq.analysis._api_call import ApiRunnerConfig, request_shape
 from quodeq.analysis._api_standards_text import api_prompt_char_budget
 from quodeq.analysis._config import AnalysisConfig
+from quodeq.analysis.file_order import FILE_ORDER
 from quodeq.config.analysis_env import (
     ai_temperature, api_read_timeout_override, context_size_override, max_output_tokens_override,
 )
@@ -75,6 +76,13 @@ def record_call_settings(
     if run_dir is None:
         return
     settings = call_settings(api_config, env, adaptive_thinking=adaptive_thinking)
+    # How the files were queued, so a reader knows which files shared a call.
+    settings["file_order"] = FILE_ORDER
+    # The fact, not the option: True only when the previous run's violations
+    # scored a queued file (no previous run, or no queue, records False).
+    ranked = getattr(cfg.run_config, "previous_run_ranked", None)
+    settings["file_order_previous_run"] = bool(
+        isinstance(ranked, dict) and ranked.get(cfg.dimension))
     if cfg.context_size > 0:
         # The provider's own setting wins over QUODEQ_CONTEXT_SIZE.
         settings["sources"]["context_size"] = "provider"

@@ -66,6 +66,9 @@ class _Scored:
 
 # Keys an entry carries only for an incomplete run (core/run/completeness).
 _COMPLETENESS_KEYS = ("incompleteReason", "coverage")
+# What the run was made with, carried only by a run that recorded it
+# (core/run/settings_summary).
+_SETTINGS_KEY = "settings"
 
 
 def _majors_only(row: dict[str, Any]) -> int:
@@ -192,6 +195,7 @@ def _entry(
         "partial": scored.partial,
         # An incomplete run's file analyses and why it left some unread.
         **{k: e[k] for k in _COMPLETENESS_KEYS if k in e},
+        **({_SETTINGS_KEY: e[_SETTINGS_KEY]} if _SETTINGS_KEY in e else {}),
         "score": e.get("runNumericAverage"), "grade": e.get("runOverallGrade"),
         "open": e.get("violations"), "critical": e.get("critical"), "majors": _majors_only(e),
         "dimensionDetails": [_detail(d) for d in e.get("dimensionDetails") or []],

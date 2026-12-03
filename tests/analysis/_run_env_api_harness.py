@@ -42,8 +42,12 @@ class _FakeClient:
         return SimpleNamespace(choices=[SimpleNamespace(finish_reason=finish_reason, message=msg)])
 
 
-def _run_api(tmp_path: Path, responses: list[str | tuple[str, str]] | None = None) -> list[_FakeClient]:
-    """Drive ``run_analysis`` down the API path to the (faked) OpenAI client."""
+def _run_api(
+    tmp_path: Path, responses: list[str | tuple[str, str]] | None = None, provider: str = "ollama",
+) -> list[_FakeClient]:
+    """Drive ``run_analysis`` down the API path to the (faked) OpenAI client.
+
+    *provider* names the run's provider; its config is the local Ollama one."""
     pytest.importorskip("openai", reason="requires the openai SDK")
     (tmp_path / "main.py").write_text("x = 1\n")
     built: list[_FakeClient] = []
@@ -52,8 +56,9 @@ def _run_api(tmp_path: Path, responses: list[str | tuple[str, str]] | None = Non
         built.append(_FakeClient(responses or ['{"findings": []}'], **kwargs))
         return built[-1]
 
-    cfg = AnalysisConfig(ai_cmd="ollama", ai_model="m", jsonl_file=tmp_path / "e.jsonl")
-    with patch("quodeq.analysis.subprocess.get_provider_configs", return_value=_OLLAMA), \
+    cfg = AnalysisConfig(ai_cmd=provider, ai_model="m", jsonl_file=tmp_path / "e.jsonl")
+    configs = {provider: _OLLAMA["ollama"]}
+    with patch("quodeq.analysis.subprocess.get_provider_configs", return_value=configs), \
          patch("quodeq.analysis._api_batch.assemble_api_prompt", return_value="prompt"), \
          patch("openai.OpenAI", side_effect=factory):
         run_analysis(tmp_path, "unused", tmp_path / "s.stream", cfg)

@@ -16,6 +16,12 @@ def test_anything_else_is_not_a_seed(raw):
     assert parse_seed(raw) is None
 
 
+def test_a_very_long_digit_string_is_not_a_seed_and_never_reaches_int():
+    """int() refuses more than 4300 digits with an error of its own."""
+    assert parse_seed("9" * 5000) is None
+    assert parse_seed("0" * 5000 + "7") == 7
+
+
 def test_the_upper_bound_leaves_llama_cpp_s_random_sentinel_out():
     """llama.cpp reads 0xFFFFFFFF as "pick a random seed", so it is never a fixed one."""
     assert SEED_MAX == 0xFFFFFFFF - 1
