@@ -70,6 +70,11 @@ class RunStatus:
     # Files the run analysed, failed and never reached, summed over its
     # dimensions; written with the terminal state, None before that.
     coverage: Coverage | None = None
+    # Why a ``done`` run left files unread (core/run/completeness.py
+    # IncompleteReason value), None when it read every file. A done run with
+    # a reason reads as incomplete; the state on disk stays ``done`` so any
+    # build, old or new, treats it as a finished run.
+    incomplete_reason: str | None = None
 
     @classmethod
     def from_status_dict(cls, d: dict[str, Any]) -> "RunStatus":
@@ -93,6 +98,7 @@ class RunStatus:
             origin=RunOrigin.from_dict(d.get("origin")),
             grade_algo_version=d.get("grade_algo_version"),
             coverage=Coverage.from_dict(d.get("coverage")),
+            incomplete_reason=d.get("incomplete_reason"),
         )
 
 

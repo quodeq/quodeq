@@ -77,6 +77,8 @@ def _build_status_payload(status: RunStatus) -> dict[str, Any]:
         payload["grade_algo_version"] = status.grade_algo_version
     if status.coverage is not None:
         payload["coverage"] = status.coverage.to_dict()
+    if status.incomplete_reason is not None:
+        payload["incomplete_reason"] = status.incomplete_reason
     return payload
 
 
