@@ -158,16 +158,22 @@ class RunLifecycleContext:
         # a done/None status that reads exactly like a full run — the
         # skipped dims are dropped from the run average, and they tend to
         # be the ones late in the order, not a random sample.
+        self._finish()
+
+    def _finish(self) -> None:
+        """End a run that ran to its end: done, with the reason it is
+        incomplete when it left files unread.
+
+        Dimensions still pending or running are closed out as not reached
+        first, so the exit reason (and from it the incomplete reason) says
+        the run stopped rather than that its files failed.
+        """
         skipped = mark_unfinished_dims_incomplete(self._run_dir, "not_reached", log=_logger)
-        self._finish(
+        exit_reason = (
             self._pending_exit_reason
             or ("incomplete_dimensions" if skipped else None)
-            or _early_stop_reason(self._run_dir),
+            or _early_stop_reason(self._run_dir)
         )
-
-    def _finish(self, exit_reason: str | None) -> None:
-        """End a run that ran to its end: done, with the reason it is
-        incomplete when it left files unread."""
         self._transition(
             RunState.DONE, exit_reason=exit_reason,
             incomplete_reason=incomplete_reason(self._status.coverage, exit_reason),
@@ -180,11 +186,12 @@ class RunLifecycleContext:
     def _exit_broken_pipe(self) -> None:
         """The child's inherited stdout pipe closed under us (parent restarted
         mid-scan). The analysis itself already ran and the evidence is on
-        disk, so this transitions to DONE rather than FAILED.
+        disk, so this transitions to DONE rather than FAILED. Dimensions the
+        pipe cut off are recorded as not reached, as on a clean exit.
         """
         if self._current_state != RunState.FINALIZING:
             self._transition(RunState.FINALIZING)
-        self._finish(self._pending_exit_reason)
+        self._finish()
 
     def _exit_circuit_breaker(self) -> None:
         """Circuit breaker tripped — auto-protection, not user cancel. Distinct

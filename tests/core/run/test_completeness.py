@@ -15,8 +15,20 @@ def test_excluded_files_do_not_make_a_run_incomplete() -> None:
     assert incomplete_reason(Coverage(48, 48, 0, 2), None) is None
 
 
-def test_a_run_without_coverage_is_not_judged() -> None:
-    assert incomplete_reason(None, "time_limit") is None
+def test_a_run_without_coverage_or_a_stop_is_not_judged() -> None:
+    assert incomplete_reason(None, None) is None
+
+
+@pytest.mark.parametrize(("exit_reason", "expected"), [
+    ("time_limit", IncompleteReason.TIME_LIMIT),
+    ("incomplete_dimensions", IncompleteReason.STOPPED),
+])
+def test_a_run_without_coverage_is_judged_by_its_stop(exit_reason, expected) -> None:
+    assert incomplete_reason(None, exit_reason) is expected
+
+
+def test_a_run_with_no_files_to_read_is_complete() -> None:
+    assert incomplete_reason(Coverage(0, 0), None) is None
 
 
 @pytest.mark.parametrize(("coverage", "exit_reason", "expected"), [

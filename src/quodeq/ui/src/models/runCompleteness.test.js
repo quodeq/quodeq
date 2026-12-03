@@ -13,7 +13,7 @@ test('runCompleteness: an incomplete run reads its coverage and reason in plain 
 });
 
 test('runCompleteness: each reason has its words; an unknown one has none', () => {
-  assert.equal(incompleteReasonLabel('stopped'), 'stopped after failures in a row');
+  assert.equal(incompleteReasonLabel('stopped'), 'stopped before it finished');
   assert.equal(incompleteReasonLabel('failures'), 'some files or dimensions failed');
   assert.equal(incompleteReasonLabel('bogus'), null);
 });
@@ -28,5 +28,5 @@ test('runCompleteness: a complete run says nothing', () => {
 
 test('runCompleteness: an incomplete run without counts still says it is incomplete', () => {
   assert.equal(incompleteSummary({ status: 'done', incompleteReason: 'unknown' }), 'incomplete');
-  assert.equal(incompleteSummary({ status: 'done', incompleteReason: 'stopped' }), 'stopped after failures in a row');
+  assert.equal(incompleteSummary({ status: 'done', incompleteReason: 'stopped' }), 'stopped before it finished');
 });
