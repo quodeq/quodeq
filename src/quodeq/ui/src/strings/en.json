@@ -944,6 +944,8 @@
   "history.stripKbdItem": "{date}: {new} new, {resolved} resolved",
   "history.filterOrigin": "origin",
   "history.filterModel": "model",
+  "history.filterEffort": "effort",
+  "history.filterTemperature": "temperature",
   "history.rowTemperature": "temp {value}",
   "history.rowTemperatureJoin": "/",
   "history.filterAll": "all",
