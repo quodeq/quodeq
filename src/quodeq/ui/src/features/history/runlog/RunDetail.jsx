@@ -121,10 +121,12 @@ function Tabs({ run, diff, view, onTab }) {
   );
 }
 
-/** Model, effort and temperature as the run recorded them; the run log's model alone for a run that recorded none. */
+/**
+ * Model, effort and temperature as the run recorded them. The run log's
+ * model stands in whenever the record names none, and alone for a run that recorded nothing.
+ */
 function detailSettings(run) {
-  const parts = runSettingsParts(run);
-  return parts.length ? parts : [run.model];
+  return runSettingsParts(run, run.model || null);
 }
 
 /** The selected run: hero, identity, tabs and the dimensions or findings body. */

@@ -101,7 +101,7 @@ function RowScore({ run }) {
 
 /** What the run was made with, compact (model, effort, temperature); nothing for a run that recorded none. */
 function RowSettings({ run }) {
-  const settings = runSettingsCompact(run);
+  const settings = runSettingsCompact(run, run.model || null);
   if (!settings) return null;
   return <span className="rl-row__settings" title={settings.title}>{settings.text}</span>;
 }

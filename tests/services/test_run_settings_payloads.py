@@ -15,7 +15,7 @@ from quodeq.services.dashboard import build_dashboard
 from quodeq.services.dashboard_trend import build_accumulated_trend
 from tests.services._dashboard_fixtures import _dim
 
-_SUMMARY = RunSettingsSummary("ollama", ("qwen3:8b",), "low", True, 0.1, True)
+_SUMMARY = RunSettingsSummary("ollama", ("qwen3:8b",), "low", True, 0.1, True, effort_asked="low")
 _WIRE = {"provider": "ollama", "models": ["qwen3:8b"], "effort": "low", "thinking": True,
          "temperature": 0.1, "temperatureDefault": True}
 

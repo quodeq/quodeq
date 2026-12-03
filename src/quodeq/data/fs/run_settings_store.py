@@ -29,6 +29,20 @@ def read_run_settings(run_dir: Path) -> dict[str, Any] | None:
     return data if isinstance(data, dict) else None
 
 
+def run_settings_stamp(run_dir: Path) -> tuple[int, int] | None:
+    """The run's ``settings.json`` mtime and size, or None without one.
+
+    Kept apart from ``run_files.run_fingerprint``, which keys the persisted score
+    rows: the record names what the run was made with and never feeds a
+    score, so it must not invalidate them.
+    """
+    try:
+        stat = (run_dir / SETTINGS_FILENAME).stat()
+    except OSError:
+        return None
+    return stat.st_mtime_ns, stat.st_size
+
+
 def write_run_settings(run_dir: Path, run: Mapping[str, Any], sources: Mapping[str, str]) -> None:
     """Write the record a run starts with, replacing any earlier one."""
     with _write_lock:
