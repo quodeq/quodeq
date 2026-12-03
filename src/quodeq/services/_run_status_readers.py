@@ -16,7 +16,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from quodeq.core.run.job_status import is_external_job_id
+from quodeq.core.run.job_status import JobStatus, is_external_job_id
 from quodeq.core.run.origin import RunOrigin
 from quodeq.core.run.queue_wait import QUEUE_WAIT_KEY, QueueWait, queue_wait_from_dict
 from quodeq.core.run.state import TERMINAL_STATES
@@ -237,5 +237,5 @@ def build_job_snapshot(row: "_run_index.RunRow", *, with_logs: bool = True) -> J
         commit_sha=row.commit_sha or fields.commit_sha,
         origin_url=read_origin_url(run_dir) if run_dir else None,
         origin=origin,
-        queue_wait=fields.queue_wait,
+        queue_wait=fields.queue_wait if row.state == JobStatus.RUNNING else None,  # never on an ended run
     )
