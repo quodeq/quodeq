@@ -4,11 +4,16 @@ retry of a cut answer. Unset (or 3), the batches are the ones made before the
 count could be set."""
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
-from quodeq.analysis.subprocess import AnalysisConfig, batch_files_by_size, gather_api_source_files
+from quodeq.analysis.cache import model_id_from
+from quodeq.analysis.runner import AnalysisOptions
+from quodeq.analysis.subprocess import (
+    AnalysisConfig, batch_files_by_size, build_api_batch_context, gather_api_source_files,
+)
 from quodeq.analysis.subagents.file_queue import FileQueue
 
 from ._run_env_api_harness import _SNIPPETLESS, _run_api, call_files
@@ -126,3 +131,25 @@ def _model_calls_for_a_target(tmp_path, n_files: int, cap: int | None) -> int:
 @pytest.mark.parametrize(("cap", "calls"), [(None, 17), (2, 25), (1, 50)])
 def test_calls_for_a_fifty_file_target(tmp_path, cap, calls):
     assert _model_calls_for_a_target(tmp_path, 50, cap) == calls
+
+
+@pytest.mark.parametrize("option", [None, 1, 2, 3])
+@pytest.mark.parametrize("env_value", [None, "1", "3"])
+def test_batching_and_cache_key_read_one_value(tmp_path, option, env_value):
+    """A run with a RunConfig batches with the count its cache key names,
+    whatever the process environment says; the two can never disagree."""
+    (tmp_path / "main.py").write_text("x = 1\n")
+    run_config = SimpleNamespace(options=AnalysisOptions(ai_model="m", files_per_call=option))
+    cfg = AnalysisConfig(jsonl_file=tmp_path / "e.jsonl", run_config=run_config)
+    env = {} if env_value is None else {_VAR: env_value}
+    ctx = build_api_batch_context(tmp_path, cfg, env, tmp_path / "s.stream", overrides_loader=lambda _p: {})
+    key = model_id_from(run_config)
+    keyed_cap = int(key.rsplit("files_per_call=", 1)[1]) if "files_per_call=" in key else None
+    assert ctx.file_cap == keyed_cap
+
+
+def test_a_run_config_count_out_of_range_raises(tmp_path):
+    run_config = SimpleNamespace(options=AnalysisOptions(files_per_call=4))
+    cfg = AnalysisConfig(jsonl_file=tmp_path / "e.jsonl", run_config=run_config)
+    with pytest.raises(ValueError, match="is not a file count"):
+        build_api_batch_context(tmp_path, cfg, {}, tmp_path / "s.stream", overrides_loader=lambda _p: {})

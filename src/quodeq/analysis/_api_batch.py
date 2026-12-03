@@ -25,6 +25,7 @@ from quodeq.analysis.api_call_settings import record_call_settings
 from quodeq.analysis._api_source_gathering import (
     batch_files_by_size,
     gather_api_source_files,
+    run_files_per_call,
 )
 from quodeq.analysis._api_thinking import (
     apply_learned_thinking, reasoning_level, remember_needs_thinking, with_thinking_allowed,
@@ -40,7 +41,6 @@ from quodeq.config.analysis_env import (
     DEFAULT_TEMPERATURE, ai_seed, ai_seed_error, ai_temperature, ai_temperature_error, api_read_timeout_override, context_size_override,
     finding_repair_disabled, max_output_tokens_override,
 )
-from quodeq.config.files_per_call_env import files_per_call
 from quodeq.context.trust_model import TrustModel, resolve_trust_model
 from quodeq.core.run.files_per_call import call_file_cap
 from quodeq.shared import cancellation
@@ -62,8 +62,13 @@ class _BatchContext:
     standards_text: str
     trust_model: TrustModel | None
     source_files: list[Path]
-    # QUODEQ_FILES_PER_CALL as a cap on every call's files; None: the usual batching.
-    file_cap: int | None = None
+    # The run's QUODEQ_FILES_PER_CALL, resolved once (``run_files_per_call``); None: unset.
+    files_per_call: int | None = None
+
+    @property
+    def file_cap(self) -> int | None:
+        """The cap on every call's files; None keeps the usual batching."""
+        return call_file_cap(self.files_per_call)
 
 
 def _resolve_standards_text(
@@ -103,8 +108,10 @@ def build_api_batch_context(
     if jsonl_file is None:
         jsonl_file = Path(str(stream_file).replace(".stream", "_evidence.jsonl"))
 
-    file_cap = call_file_cap(files_per_call(env))
-    source_files = gather_api_source_files(work_dir, cfg, jsonl_file, stream_file, file_cap=file_cap)
+    per_call = run_files_per_call(cfg, env)
+    source_files = gather_api_source_files(
+        work_dir, cfg, jsonl_file, stream_file, file_cap=call_file_cap(per_call),
+    )
     if source_files is None:
         return None
 
@@ -112,7 +119,7 @@ def build_api_batch_context(
     # Resolved once per dimension: the same declared-then-detected trust
     # model the finding sink applies, briefed here to cut out-of-scope findings.
     trust_model = resolve_trust_model(work_dir)
-    return _BatchContext(work_dir, jsonl_file, standards_text, trust_model, source_files, file_cap)
+    return _BatchContext(work_dir, jsonl_file, standards_text, trust_model, source_files, per_call)
 
 
 def _dispatch_one_batch(

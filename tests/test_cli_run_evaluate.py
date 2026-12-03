@@ -143,3 +143,14 @@ class TestFilesPerCallGuard:
              patch("quodeq.cli_evaluation.resolve_evaluation_inputs", return_value=None) as resolve:
             assert run_evaluate(argparse.Namespace()) == 1  # stops at the stubbed inputs
         resolve.assert_called_once()
+
+    @pytest.mark.parametrize("provider", ["ollama", "openrouter", "no-such-endpoint"])
+    @pytest.mark.parametrize("env_value", [None, "", "  "])
+    def test_unset_never_looks_up_the_provider_type(self, provider, env_value):
+        """A run without the setting pays nothing for it, whatever its provider."""
+        from quodeq.cli_evaluation import run_files_per_call_error
+        env = {"AI_CMD": provider}
+        if env_value is not None:
+            env["QUODEQ_FILES_PER_CALL"] = env_value
+        with patch("quodeq._cli_run_config.get_provider_type", side_effect=AssertionError("looked up")):
+            assert run_files_per_call_error(env) is None

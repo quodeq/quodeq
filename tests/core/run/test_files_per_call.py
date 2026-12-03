@@ -4,8 +4,8 @@ from __future__ import annotations
 import pytest
 
 from quodeq.core.run.files_per_call import (
-    DEFAULT_FILES_PER_CALL, FILES_PER_CALL_MAX, call_file_cap, parse_files_per_call, range_text,
-    takes_files_per_call,
+    DEFAULT_FILES_PER_CALL, FILES_PER_CALL_MAX, call_file_cap, is_files_per_call, parse_files_per_call,
+    range_text, takes_files_per_call,
 )
 
 
@@ -38,3 +38,8 @@ def test_unset_and_the_default_leave_the_batching_alone(value, cap):
 @pytest.mark.parametrize(("provider_type", "takes"), [("api", True), ("cli", False), (None, False), ("", False)])
 def test_only_api_providers_take_a_count(provider_type, takes):
     assert takes_files_per_call(provider_type) is takes
+
+
+@pytest.mark.parametrize(("value", "valid"), [(1, True), (3, True), (0, False), (4, False), (True, False), (1.0, False), ("1", False)])
+def test_only_ints_in_range_are_counts(value, valid):
+    assert is_files_per_call(value) is valid

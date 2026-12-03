@@ -18,7 +18,8 @@ from quodeq.analysis import dispatch_policy
 from quodeq.analysis._api_standards_text import gather_source_files
 from quodeq.analysis._config import AnalysisConfig
 from quodeq.analysis.subagents.file_queue import FileQueue
-from quodeq.core.run.files_per_call import DEFAULT_FILES_PER_CALL
+from quodeq.config.files_per_call_env import files_per_call
+from quodeq.core.run.files_per_call import DEFAULT_FILES_PER_CALL, is_files_per_call, range_text
 
 _log = logging.getLogger(__name__)
 
@@ -41,6 +42,24 @@ def _read_omlx_key(env: Mapping[str, str] | None = None) -> str | None:
 CREDENTIAL_LOADERS: dict[str, Callable[[Mapping[str, str] | None], str | None]] = {
     "omlx": _read_omlx_key,
 }
+
+
+def run_files_per_call(cfg: AnalysisConfig, env: Mapping[str, str]) -> int | None:
+    """The run's files per call: the value its cache key is built from.
+
+    A run with a RunConfig (every run ``quodeq evaluate`` starts, in-process
+    or not) takes the count its options carry, which ``model_id_from`` puts
+    in the cache key, so the batching and the key can never disagree. A
+    direct caller without one writes no cache and reads the environment.
+    A value that is not a file count raises ValueError either way.
+    """
+    options = getattr(cfg.run_config, "options", None)
+    if options is None:
+        return files_per_call(env)
+    value = getattr(options, "files_per_call", None)
+    if value is not None and not is_files_per_call(value):
+        raise ValueError(f"files_per_call={value!r} is not a file count. Set {range_text()}.")
+    return value
 
 
 def gather_api_source_files(

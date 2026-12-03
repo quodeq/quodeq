@@ -29,7 +29,7 @@ from quodeq.config.analysis_env import (
     FAILURE_STREAK_THRESHOLD_DEFAULT, agent_failure_streak_limit, ai_seed, ai_temperature,
     default_max_duration, default_max_turns, failure_streak_override,
 )
-from quodeq.config.files_per_call_env import files_per_call, files_per_call_error
+from quodeq.config.files_per_call_env import FILES_PER_CALL_ENV, files_per_call, files_per_call_error
 from quodeq.llm_bridge import get_provider_type
 from quodeq.shared.csv_values import split_csv
 from quodeq.shared.logging import log_info
@@ -51,7 +51,13 @@ if TYPE_CHECKING:
 
 
 def run_files_per_call_error(env: Mapping[str, str]) -> str | None:
-    """Why the run's QUODEQ_FILES_PER_CALL cannot be used by its provider, or None."""
+    """Why the run's QUODEQ_FILES_PER_CALL cannot be used by its provider, or None.
+
+    Unset or blank returns at once, so a run without the setting never looks
+    up its provider's type here.
+    """
+    if not env.get(FILES_PER_CALL_ENV, "").strip():
+        return None
     provider_type = get_provider_type(get_ai_cmd(dict(env)))
     return files_per_call_error(env, provider_type=provider_type)
 

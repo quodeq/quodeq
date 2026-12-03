@@ -44,6 +44,13 @@ def parse_files_per_call(raw: str) -> int | None:
     return value if FILES_PER_CALL_MIN <= value <= FILES_PER_CALL_MAX else None
 
 
+def is_files_per_call(value: object) -> bool:
+    """True when *value* is a file count in range (an int, never a bool)."""
+    if isinstance(value, bool) or not isinstance(value, int):
+        return False
+    return FILES_PER_CALL_MIN <= value <= FILES_PER_CALL_MAX
+
+
 def call_file_cap(value: int | None) -> int | None:
     """The per-call file cap batching applies for *value*.
 
