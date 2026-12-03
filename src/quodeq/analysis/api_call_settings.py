@@ -16,6 +16,8 @@ from quodeq.analysis.file_order import FILE_ORDER
 from quodeq.config.analysis_env import (
     ai_temperature, api_read_timeout_override, context_size_override, max_output_tokens_override,
 )
+from quodeq.config.files_per_call_env import files_per_call
+from quodeq.core.run.files_per_call import DEFAULT_FILES_PER_CALL
 from quodeq.core.run.settings import SOURCE_ENV, redact_api_base, value_source
 from quodeq.data.fs.run_settings_store import record_api_settings
 
@@ -38,6 +40,7 @@ def call_settings(
     """
     kwargs, read_timeout_s = request_shape(api_config)
     extra = kwargs.get("extra_body", {})
+    per_call = files_per_call(env)
     settings: dict[str, Any] = {
         "model": kwargs["model"],
         "api_base": redact_api_base(api_config.api_base),
@@ -52,6 +55,9 @@ def call_settings(
         "n_subagents": api_config.n_subagents,
         "batching": BATCHING_MODE,
         "batch_prompt_chars": api_prompt_char_budget(env),
+        # The most files one call takes off the queue; a set value caps every call,
+        # the re-sent halves of a cut answer included (core.run.files_per_call).
+        "files_per_call": DEFAULT_FILES_PER_CALL if per_call is None else per_call,
         "truncated_retry": TRUNCATED_RETRY if adaptive_thinking else TRUNCATED_RETRY_PINNED,
         "finding_repair": api_config.repair_enabled,
         "sources": {
@@ -59,6 +65,7 @@ def call_settings(
             "max_tokens": value_source(flag=False, env=max_output_tokens_override(env) is not None),
             "read_timeout_s": value_source(flag=False, env=api_read_timeout_override(env) is not None),
             "context_size": value_source(flag=False, env=context_size_override(env) is not None),
+            "files_per_call": value_source(flag=False, env=per_call is not None),
         },
     }
     if api_config.seed is not None:

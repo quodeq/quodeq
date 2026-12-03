@@ -19,6 +19,7 @@ def test_local_call_records_the_default_output_cap_and_thinking_off():
     assert (settings["temperature"], settings["read_timeout_s"]) == (0.1, 500.0)
     assert settings["sources"] == {
         "temperature": "default", "max_tokens": "default", "read_timeout_s": "default", "context_size": "default",
+        "files_per_call": "default",
     }
 
 
@@ -76,3 +77,14 @@ def test_no_seed_is_recorded_as_none_with_no_source():
 def test_a_seed_the_run_set_is_recorded_as_sent_and_marked_env():
     settings = call_settings(ApiRunnerConfig(model="gemma", api_base=_LOCAL, seed=42), env={"AI_SEED": "42"})
     assert (settings["seed"], settings["sources"]["seed"]) == (42, "env")
+
+
+def test_the_usual_batching_is_recorded_as_three_files_per_call_by_default():
+    settings = call_settings(ApiRunnerConfig(model="gemma", api_base=_LOCAL), env={})
+    assert (settings["batching"], settings["files_per_call"], settings["sources"]["files_per_call"]) == (
+        "size_budgeted", 3, "default")
+
+
+def test_a_files_per_call_the_run_set_is_recorded_and_marked_env():
+    settings = call_settings(ApiRunnerConfig(model="gemma", api_base=_LOCAL), env={"QUODEQ_FILES_PER_CALL": "1"})
+    assert (settings["files_per_call"], settings["sources"]["files_per_call"]) == (1, "env")

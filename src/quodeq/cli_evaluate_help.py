@@ -19,8 +19,8 @@ exit codes:
   0  the run finished; a run cut by --time-limit keeps what it read
   1  the run could not start or failed, or gave up waiting for the
      model server (--queue-timeout)
-  2  bad arguments, or an AI_EFFORT, AI_TEMPERATURE or AI_SEED the
-     provider does not take
+  2  bad arguments, or an AI_EFFORT, AI_TEMPERATURE, AI_SEED or
+     QUODEQ_FILES_PER_CALL the provider does not take
   4  a dimension stopped after files failed in a row; its report covers
      only the files read before that
   5  --require-complete: the run left files unread (time limit, failed
