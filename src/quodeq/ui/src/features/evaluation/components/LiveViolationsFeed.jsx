@@ -13,6 +13,7 @@ import { DIM_STATE } from '../../../vocab/dimState.js';
 import { SEVERITY_ORDER } from '../../../vocab/severity.js';
 import { KEY } from '../../../vocab/keyboard.js';
 import { isDiffReview, checksPassed } from '../externalRun.js';
+import { queueShortName } from '../../../models/queueWait.js';
 import { DimensionResult, ResultsLink, DoneDimensionRow, useFinishedDimensions } from './liveDimensionRows.jsx';
 
 // A collapsed row: 38px min-height plus its 1px border. The virtualizer
@@ -61,14 +62,21 @@ function severityMix(violations) {
   return mix;
 }
 
-function DimensionHeader({ dim, violations, open, scanning, result, onToggle }) {
+// The current dimension of a run waiting for the model server is not being
+// scanned: it says "waiting" or "paused", muted and still.
+function ScanningMark({ waitName }) {
+  if (waitName) return <span className="vlive-dimension-status">{waitName}</span>;
+  return <span className="vlive-dimension-scanning">{t('evaluate.dimScanning')}</span>;
+}
+
+function DimensionHeader({ dim, violations, open, scanning, waitName, result, onToggle }) {
   const count = violations.length;
   const mix = severityMix(violations);
   return (
     <button type="button" className="vlive-dimension-label" onClick={onToggle} aria-expanded={open}>
       <span className={`vlive-dimension-caret${open ? ' vlive-dimension-caret--open' : ''}`} aria-hidden="true">▸</span>
       <span className="vlive-dimension-name">{dim}</span>
-      {scanning && <span className="vlive-dimension-scanning">{t('evaluate.dimScanning')}</span>}
+      {scanning && <ScanningMark waitName={waitName} />}
       <DimensionResult result={scanning ? null : result} />
       <span className="vlive-dimension-mix">
         {SEVERITY_ORDER.map((level) => (mix[level] > 0
@@ -114,11 +122,11 @@ function DimensionRows({ dim, violations }) {
 }
 
 // Memoised so a finding landing in one dimension does not re-render the others.
-const DimensionGroup = memo(function DimensionGroup({ dim, violations, open, scanning, result, onOpenResults, onToggle }) {
+const DimensionGroup = memo(function DimensionGroup({ dim, violations, open, scanning, waitName, result, onOpenResults, onToggle }) {
   return (
     <div className={`vlive-dimension-group${open ? '' : ' vlive-dimension-group--collapsed'}`}>
       <div className="vlive-dimension-row">
-        <DimensionHeader dim={dim} violations={violations} open={open} scanning={scanning} result={result} onToggle={() => onToggle(dim)} />
+        <DimensionHeader dim={dim} violations={violations} open={open} scanning={scanning} waitName={waitName} result={result} onToggle={() => onToggle(dim)} />
         {!scanning && result && <ResultsLink dim={dim} onOpen={onOpenResults} />}
       </div>
       {open && <DimensionRows dim={dim} violations={violations} />}
@@ -147,10 +155,10 @@ function computeQueuedFiles(runningDim) {
 // streaming. Passed checks are in the progress details; carried-forward
 // findings follow the "new findings only" setting.
 // `passed` is the checks-passed total of a diff review, null otherwise.
-function LiveViolationsHead({ totalCount, isRunning, passed }) {
+function LiveViolationsHead({ totalCount, isRunning, waitName, passed }) {
   const parts = [totalCount > 0 ? t('evaluate.newCount', { count: totalCount }) : t('evaluate.noNewFindings')];
   if (passed != null) parts.push(t('evaluate.checksPassed', { count: passed }));
-  if (isRunning) parts.push(t('evaluate.streaming'));
+  if (isRunning) parts.push(waitName ?? t('evaluate.streaming'));
   return (
     <div className="vlive-head">
       <span className="vlive-head-left">
@@ -169,22 +177,36 @@ function cleanDimStatus(d) {
 
 // A diff-review dimension with no findings: nothing to open, so a plain
 // header row saying how it went.
-function CleanDimensionRow({ dim }) {
+function CleanDimensionRow({ dim, waitName }) {
   return (
     <div className="vlive-dimension-group vlive-dimension-group--collapsed">
       <div className="vlive-dimension-label vlive-dimension-label--static">
         <span className="vlive-dimension-name">{dim.id}</span>
-        <span className={dim.state === DIM_STATE.RUNNING ? 'vlive-dimension-scanning' : 'vlive-dimension-status'}>{cleanDimStatus(dim)}</span>
+        {dim.state === DIM_STATE.RUNNING
+          ? <ScanningMark waitName={waitName} />
+          : <span className="vlive-dimension-status">{cleanDimStatus(dim)}</span>}
       </div>
     </div>
   );
 }
 
-function LiveViolationsCard({ liveViolations, orderedDims, open, currentDimension, isRunning, queued, review, resultOf, openResults, doneWithout }) {
+// The card's last line: "scanning for more" with a pulsing dot while the run
+// reads files; "waiting" or "paused", with no dot, while it waits for the
+// model server (the header and the progress card say what for).
+function LiveFooter({ queued, waitName }) {
+  return (
+    <div className="vlive-footer">
+      {!waitName && <span className="vlive-footer__dot" aria-hidden="true" />}
+      {waitName ?? t('evaluate.scanningForMore')}{queued != null ? <> · {t('evaluate.filesQueued', { count: queued })}</> : null}
+    </div>
+  );
+}
+
+function LiveViolationsCard({ liveViolations, orderedDims, open, currentDimension, isRunning, waitName, queued, review, resultOf, openResults, doneWithout }) {
   const { openGroup, toggleDim, latestOpen, toggleLatest } = open;
   return (
     <div className="vlive-card">
-      <LatestGroup liveViolations={liveViolations} isRunning={isRunning} open={latestOpen} onToggle={toggleLatest} passed={review.passed} />
+      <LatestGroup liveViolations={liveViolations} isRunning={isRunning} waitName={waitName} open={latestOpen} onToggle={toggleLatest} passed={review.passed} />
       {orderedDims.map(({ dim, violations }) => (
         <DimensionGroup
           key={dim}
@@ -192,19 +214,15 @@ function LiveViolationsCard({ liveViolations, orderedDims, open, currentDimensio
           violations={violations}
           open={openGroup === dim}
           scanning={isRunning && sameDim(dim, currentDimension)}
+          waitName={waitName}
           result={resultOf(dim)}
           onOpenResults={openResults}
           onToggle={toggleDim}
         />
       ))}
-      {review.cleanDims.map((d) => <CleanDimensionRow key={d.id} dim={d} />)}
+      {review.cleanDims.map((d) => <CleanDimensionRow key={d.id} dim={d} waitName={waitName} />)}
       {doneWithout.map((d) => <DoneDimensionRow key={d.id} dim={d} result={resultOf(d.id)} onOpenResults={openResults} />)}
-      {isRunning && (
-        <div className="vlive-footer">
-          <span className="vlive-footer__dot" aria-hidden="true" />
-          {t('evaluate.scanningForMore')}{queued != null ? <> · {t('evaluate.filesQueued', { count: queued })}</> : null}
-        </div>
-      )}
+      {isRunning && <LiveFooter queued={queued} waitName={waitName} />}
     </div>
   );
 }
@@ -224,6 +242,8 @@ export default function LiveViolationsFeed({ liveViolations, job = null, hiddenC
   const lastActivity = useDimensionActivity(liveViolations);
 
   const isRunning = job?.status === JOB_STATUS.RUNNING;
+  // "waiting" / "paused" while the run waits for the model server, else null.
+  const waitName = queueShortName(job);
   // Shares the progress query cache entry with the strip/progress — the hook
   // adds no polling of its own. Only used for the streaming footer/header.
   const { data: progress } = useEvaluationProgress(job?.jobId, !isRunning);
@@ -253,7 +273,7 @@ export default function LiveViolationsFeed({ liveViolations, job = null, hiddenC
   return (
     <div className="vlive-feed">
       {/* The head counts new findings even when the rows include carried ones. */}
-      <LiveViolationsHead totalCount={newCount ?? totalCount} isRunning={isRunning} passed={review.passed} />
+      <LiveViolationsHead totalCount={newCount ?? totalCount} isRunning={isRunning} waitName={waitName} passed={review.passed} />
       {showCard && (
         <LiveViolationsCard
           liveViolations={liveViolations}
@@ -261,6 +281,7 @@ export default function LiveViolationsFeed({ liveViolations, job = null, hiddenC
           open={open}
           currentDimension={currentDimension}
           isRunning={isRunning}
+          waitName={waitName}
           queued={queued}
           review={review}
           resultOf={resultOf}
