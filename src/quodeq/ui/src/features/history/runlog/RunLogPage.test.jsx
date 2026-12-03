@@ -66,6 +66,16 @@ describe('RunLogPage', () => {
     expect(screen.getByRole('tab', { name: /dimensions?$/ })).toBeInTheDocument();
   });
 
+  it('an effort filter narrows the list to the runs recorded with that effort', async () => {
+    const settings = (effort) => ({ provider: 'ollama', models: ['qwen'], effort, temperature: 0.1, temperatureDefault: true });
+    const runs = [{ ...RUNS[0], settings: settings('low') }, { ...RUNS[1], model: 'qwen', settings: settings('high') }];
+    renderPage({ initialRunId: 'a' }, runs);
+    fireEvent.click(await screen.findByRole('button', { name: 'filter by effort' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /high effort/ }));
+    expect(await screen.findByText('1 of 2 runs')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /high effort/ })).toBeInTheDocument();
+  });
+
   it('arrows with a modifier held, or inside a dialog, do not move the selection', async () => {
     const cb = renderPage();
     await screen.findByText(/vs /);
