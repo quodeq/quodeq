@@ -31,6 +31,7 @@ from quodeq.core.observability import LogSink
 from quodeq.core.run.exit_reason import ExitReason
 from quodeq.core.run.coverage import Coverage
 from quodeq.core.run.origin import RunOrigin
+from quodeq.core.run.queue_wait import QueueWait
 from quodeq.shared import cancellation
 from quodeq.core.run.state import RunState, RunStatus, TERMINAL_STATES
 from quodeq.core.scoring.projector_scoring import GRADE_ALGO_VERSION
@@ -83,6 +84,7 @@ class StatusWriter:
         self.ai_provider = ai_provider
         self.ai_model = ai_model
         self.coverage: Coverage | None = None
+        self.queue_wait: QueueWait | None = None
         self._write_status = write_status
 
     def write(
@@ -106,6 +108,7 @@ class StatusWriter:
             grade_algo_version=GRADE_ALGO_VERSION,
             coverage=self.coverage,
             incomplete_reason=incomplete_reason,
+            queue_wait=self.queue_wait,
         )
         self._write_status(self.run_dir, status)
 
