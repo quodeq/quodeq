@@ -19,6 +19,7 @@ from pathlib import Path
 from quodeq.analysis.run_types import RunConfig
 from quodeq.analysis.cache.entry import quodeq_version
 from quodeq.analysis.cache.key import SCHEMA_VERSION, CacheKey, compute_key
+from quodeq.core.run.files_per_call import call_file_cap
 from quodeq.core.run.temperature import DEFAULT_TEMPERATURE, temperature_text
 from quodeq.analysis.fingerprint import (
     hash_file,
@@ -117,11 +118,13 @@ def hash_prompts_combined(prompts_dir: Path | None) -> str:
 def model_id_from(config: RunConfig) -> str:
     """Pick the most specific model identifier available.
 
-    A set effort, a temperature other than the default and a set seed are
-    part of the identifier: the same model at another effort, temperature or
-    seed answers differently, so its cached results must not be reused. The
-    default temperature and no seed add nothing, so keys from before either
-    could be set still match.
+    A set effort, a temperature other than the default, a set seed and a
+    file count per call other than the default are part of the identifier:
+    the same model at another effort, temperature or seed answers
+    differently, and a file judged alone gets other verdicts than one judged
+    with others in the same call, so their cached results must not be
+    reused. The default temperature, no seed and the usual batching add
+    nothing, so keys from before any of them could be set still match.
     """
     opts = config.options
     model = opts.subagent_model or opts.ai_model or "unknown"
@@ -130,7 +133,10 @@ def model_id_from(config: RunConfig) -> str:
     if temperature is not None and temperature != DEFAULT_TEMPERATURE:
         model_id = f"{model_id} temp={temperature_text(temperature)}"
     seed = getattr(opts, "ai_seed", None)
-    return model_id if seed is None else f"{model_id} seed={seed}"
+    if seed is not None:
+        model_id = f"{model_id} seed={seed}"
+    file_cap = call_file_cap(getattr(opts, "files_per_call", None))
+    return model_id if file_cap is None else f"{model_id} files_per_call={file_cap}"
 
 
 def content_hash_for(
