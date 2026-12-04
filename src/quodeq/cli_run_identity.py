@@ -87,16 +87,23 @@ def _models(config: RunConfig, model: str | None) -> tuple[str | None, str | Non
     return main, (pool if pool != main else None)
 
 
+# Each model the run calls, with its identity as recorded (None: not recorded).
+ModelIdentities = list[tuple[str | None, "dict[str, Any] | None"]]
+
+
 def record_run_identity(
     config: RunConfig, run_dir: Path, *, provider: str | None, model: str | None,
-) -> dict[str, Any] | None:
+) -> ModelIdentities:
     """Write the run's ``standards`` and ``model_identity`` sections; never raises.
 
-    Returns the run model's identity as recorded, None when there is none.
+    Returns the run's model and, when the file pool calls another one, that
+    model too, each with its identity as recorded. Empty for a provider that
+    is not a local model server. A pool model on a server that did not
+    answer for the run's model is not asked, and has None.
     """
     _record(run_dir, SECTION_STANDARDS, lambda: standards_record(config))
     if server_kind(provider) is None:
-        return None
+        return []
 
     def ask(name: str | None) -> dict[str, Any] | None:
         api_base = get_provider_configs().get(provider or "", {}).get("api_base")
@@ -104,25 +111,30 @@ def record_run_identity(
 
     main, pool = _models(config, model)
     first = _record(run_dir, SECTION_MODEL_IDENTITY, lambda: ask(main))
-    # A second model on a server that did not answer the first would only wait out the same timeout.
-    if pool is not None and first is not None and first.get("reachable"):
-        _record(run_dir, SECTION_SUBAGENT_MODEL_IDENTITY, lambda: ask(pool))
-    return first
+    identities: ModelIdentities = [(main, first)]
+    if pool is not None:
+        # A second model on a server that did not answer the first would only wait out the same timeout.
+        reachable = first is not None and bool(first.get("reachable"))
+        second = _record(run_dir, SECTION_SUBAGENT_MODEL_IDENTITY, lambda: ask(pool)) if reachable else None
+        identities.append((pool, second))
+    return identities
 
 
-def _refuse_unknown_model(args: argparse.Namespace, identity: dict[str, Any] | None) -> None:
-    """Under ``--research``, stop a run whose local model server cannot say which model answers.
+def _refuse_unknown_model(args: argparse.Namespace, identities: ModelIdentities) -> None:
+    """Under ``--research``, stop a run when its server cannot say which model answers.
 
-    A dry run calls no model, so it only warns.
+    Every model the run calls is checked: its own and the file pool's. A
+    dry run calls no model, so it only warns.
     """
-    problem = identity_problem(identity)
-    if problem is None:
-        return
-    message = f"{RESEARCH_FLAG} needs the model's identity from its server, and {problem}."
-    if is_dry_run(args):
-        log_warning(f"{message} A real run would not start.")
-        return
-    raise EvaluationError(f"Could not start: {message}")
+    for name, identity in identities:
+        problem = identity_problem(identity)
+        if problem is None:
+            continue
+        message = f"{RESEARCH_FLAG} needs the identity of model {name!r} from its server, and {problem}."
+        if is_dry_run(args):
+            log_warning(f"{message} A real run would not start.")
+            continue
+        raise EvaluationError(f"Could not start: {message}")
 
 
 def record_run_start(
@@ -134,6 +146,6 @@ def record_run_start(
     it serves stops the run here, before its first model call.
     """
     record_run_settings(args, config, run_dir, provider=provider, model=model)
-    identity = record_run_identity(config, run_dir, provider=provider, model=model)
-    if is_research(args) and server_kind(provider) is not None:
-        _refuse_unknown_model(args, identity)
+    identities = record_run_identity(config, run_dir, provider=provider, model=model)
+    if is_research(args):
+        _refuse_unknown_model(args, identities)
