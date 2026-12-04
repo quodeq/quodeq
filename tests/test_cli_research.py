@@ -3,17 +3,21 @@ from __future__ import annotations
 
 import argparse
 import json
+import urllib.error
 from pathlib import Path
 
 import pytest
 
 from quodeq import cli_evaluation
-from quodeq.analysis.runner import AnalysisOptions
+from quodeq.analysis.runner import AnalysisOptions, EvaluationError
 from quodeq.analysis.run_types import RunConfig
 from quodeq.cli_dry_run import dry_runs_root
 from quodeq.cli_parser import build_parser
 from quodeq.cli_research import apply_research_profile
+from quodeq.cli_run_identity import record_run_start
 from quodeq.cli_run_settings import run_settings
+from quodeq.core.run.research import identity_problem
+from quodeq.llm_bridge.model_identity import model_identity
 
 
 def _parse(*argv: str) -> argparse.Namespace:
@@ -141,3 +145,69 @@ def test_no_time_limit_reaches_the_analysis_options():
     options = cli_evaluation.build_analysis_options(None, locals_, cli_evaluation.resolve_limits(args, env={}))
     assert (options.time_limit, options.incremental) == (0, False)
     assert (options.adaptive_retries, options.stop_after_failures) == (False, False)
+
+
+_PULLED = {"server": "ollama", "reachable": True, "server_version": "0.12.0", "model": {"digest": "abc123"}}
+_NOT_PULLED = {"server": "ollama", "reachable": True, "server_version": "0.12.0",
+               "errors": ["/api/tags: no model named 'pool:7b'"]}
+_UNREACHABLE = {"server": "ollama", "reachable": False, "errors": ["/api/version: refused"]}
+
+
+@pytest.fixture
+def server(monkeypatch):
+    """A local Ollama that answers per model from *answers* (main ``m`` by default)."""
+    for name in ("SUBAGENT_MODEL", "QUODEQ_SUBAGENT_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    answers = {"m": _PULLED}
+    monkeypatch.setattr("quodeq.cli_run_identity.record_run_settings", lambda *a, **k: None)
+    monkeypatch.setattr("quodeq.cli_run_identity.get_provider_configs",
+                        lambda: {"ollama": {"api_base": "http://localhost:11434/v1"}})
+    monkeypatch.setattr("quodeq.cli_run_identity.model_identity",
+                        lambda provider, name, api_base, **_: dict(answers[name]))
+    return answers
+
+
+def _start(args, tmp_path, *, pool: str | None = None) -> None:
+    config = _config(args)
+    config.options.ai_model, config.options.subagent_model = "m", pool
+    record_run_start(args, config, tmp_path, provider="ollama", model="m")
+
+
+def test_research_refuses_a_model_server_that_cannot_say_which_model_it_serves(tmp_path, server):
+    server["m"] = _UNREACHABLE
+    with pytest.raises(EvaluationError, match="--research needs the identity of model 'm'"):
+        _start(_research(), tmp_path)
+
+
+def test_research_refuses_a_pool_model_that_was_never_pulled(tmp_path, server):
+    """The run's own model is readable; the file pool's is not on the server."""
+    server["pool:7b"] = _NOT_PULLED
+    with pytest.raises(EvaluationError, match="model 'pool:7b' from its server, and the model server does not list"):
+        _start(_research(), tmp_path, pool="pool:7b")
+
+
+def test_research_starts_when_every_model_is_readable(tmp_path, server):
+    server["pool:7b"] = _PULLED
+    _start(_research(), tmp_path, pool="pool:7b")
+
+
+def test_a_research_dry_run_only_warns_and_a_normal_run_never_checks(tmp_path, server, caplog):
+    server["pool:7b"] = _NOT_PULLED
+    _start(_research("--dry-run"), tmp_path, pool="pool:7b")
+    assert "model 'pool:7b'" in caplog.text and "A real run would not start" in caplog.text
+    server["m"] = _UNREACHABLE
+    _start(_parse(), tmp_path, pool="pool:7b")
+
+
+def test_what_ollama_reports_for_a_model_never_pulled_is_a_problem():
+    """The real identity reader on a missing model: listed nowhere, /api/show answers 404."""
+    def fetch(url, body, headers):
+        if url.endswith("/api/version"):
+            return {"version": "0.12.0"}
+        if url.endswith("/api/tags"):
+            return {"models": [{"model": "other:1b", "digest": "d"}]}
+        raise urllib.error.HTTPError(url, 404, "model not found", {}, None)
+
+    identity = model_identity("ollama", "pool:7b", "http://localhost:11434/v1", fetch=fetch)
+    assert identity["reachable"] is True and "model" not in identity
+    assert identity_problem(identity).startswith("the model server does not list the model")

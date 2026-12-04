@@ -29,6 +29,8 @@ from typing import Any
 NO_TIME_LIMIT = 0
 
 RESEARCH_FLAG = "--research"
+# The ``server`` of an Ollama identity record (``llm_bridge.model_identity``).
+_OLLAMA = "ollama"
 # Flags that ask for something the profile cannot give.
 _CONFLICTS = (
     ("legacy_incremental", "--incremental", "a research run is always a clean scan"),
@@ -62,4 +64,32 @@ def research_conflict(chosen: Mapping[str, Any]) -> str | None:
     for dest, flag, reason in _CONFLICTS:
         if chosen.get(dest):
             return f"{RESEARCH_FLAG} cannot be combined with {flag}: {reason}."
+    return None
+
+
+def identity_problem(identity: Mapping[str, Any] | None) -> str | None:
+    """Why *identity* (a ``model_identity`` record) does not say which model answered, or None.
+
+    A research run refuses to start on a local model server that cannot
+    say which weights it serves: an unreachable server, an unreadable
+    answer, or a model the server does not list. Ollama sends a digest and
+    a server version, so both are required there; a field a kind of server
+    never sends (llama.cpp has no digest, oMLX no version) is not asked for.
+    """
+    if identity is None:
+        return "the model server was not asked (no model or no server address)"
+    if "unavailable" in identity:
+        return f"the model server could not be asked: {identity['unavailable']}"
+    errors = "; ".join(str(e) for e in identity.get("errors") or ())
+    if not identity.get("reachable"):
+        return f"the model server did not answer: {errors or 'no answer'}"
+    model = identity.get("model")
+    if not isinstance(model, Mapping) or not model:
+        return f"the model server does not list the model: {errors or 'no entry'}"
+    if identity.get("server") == _OLLAMA:
+        missing = [name for name, value in (
+            ("server version", identity.get("server_version")), ("model digest", model.get("digest")),
+        ) if not value]
+        if missing:
+            return f"Ollama did not report the {' and the '.join(missing)}: {errors or 'not in its answer'}"
     return None
