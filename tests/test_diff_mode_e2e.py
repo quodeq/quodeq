@@ -1,6 +1,6 @@
 """End-to-end smoke test for PR diff mode via the CLI.
 
-Exercises the full ``uv run quodeq evaluate . --diff-from <ref> --dry-run``
+Exercises the full ``quodeq evaluate . --diff-from <ref> --dry-run``
 flow against a real ephemeral git repo. The --dry-run flag skips AI calls
 but still runs the whole pipeline: diff resolution, source file listing,
 evidence writing, lifecycle. The assertions pin the behaviors that
@@ -14,6 +14,7 @@ import os
 import subprocess
 from pathlib import Path
 
+from tests._quodeq_cli import checkout_env, quodeq_command
 from tests._timeouts import budget
 
 
@@ -42,13 +43,13 @@ def test_diff_mode_dry_run_produces_evidence_no_evaluation(tmp_path: Path) -> No
     repo = _setup_repo(tmp_path)
     output = tmp_path / "out"
     result = subprocess.run(
-        [
-            "uv", "run", "quodeq", "evaluate", ".",
+        quodeq_command(
+            "evaluate", ".",
             "--diff-from", "main",
             "--dry-run",
             "--output", str(output),
-        ],
-        cwd=str(repo), capture_output=True, text=True, timeout=budget(45),
+        ),
+        cwd=str(repo), env=checkout_env(tmp_path / "home"), capture_output=True, text=True, timeout=budget(45),
     )
     assert result.returncode == 0, f"stderr:\n{result.stderr}\nstdout:\n{result.stdout}"
 
@@ -85,12 +86,12 @@ def test_diff_mode_clean_scan_mutex_is_enforced(tmp_path: Path) -> None:
     """
     repo = _setup_repo(tmp_path)
     result = subprocess.run(
-        [
-            "uv", "run", "quodeq", "evaluate", ".",
+        quodeq_command(
+            "evaluate", ".",
             "--diff-from", "main", "--clean-scan",
             "--output", str(tmp_path / "out"),
-        ],
-        cwd=str(repo), capture_output=True, text=True, timeout=budget(45),
+        ),
+        cwd=str(repo), env=checkout_env(tmp_path / "home"), capture_output=True, text=True, timeout=budget(45),
     )
     assert result.returncode == 1
     combined = result.stdout + result.stderr
