@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 
 from quodeq import __version__
-from quodeq.cli_evaluate_help import EVALUATE_EPILOG
+from quodeq.cli_evaluate_help import EVALUATE_EPILOG, RESEARCH_HELP
 from quodeq.cli_queue_args import add_queue_args
 from quodeq.core.types.severity import SEVERITY_ORDER
 from quodeq.shared.utils import get_evaluations_dir
@@ -80,16 +80,7 @@ def _add_evaluate_run_args(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument(
         "--research", action="store_true", dest="research",
-        help="For experiments: one run made the same way every time. Implies --clean-scan, "
-             "--require-complete and --exclusive, no time limit unless --time-limit is given, and no "
-             "cap on a dimension's time unless --max-duration is given. "
-             "A cut-off answer is recorded as a failure for its files instead of being sent again, "
-             "and files failing in a row never stop it. It stops early only when the model server does "
-             "not answer: QUODEQ_FAILURE_STREAK files in a row with no answer and nothing analysed yet "
-             "(API providers only, not the CLI agents). On "
-             "Ollama, llama.cpp or oMLX it does not start unless the server reports the identity of "
-             "every model the run calls. Cannot be combined with "
-             "--incremental or --diff-from.",
+        help=RESEARCH_HELP,
     )
 
 
