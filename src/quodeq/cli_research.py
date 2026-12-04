@@ -17,12 +17,15 @@ from collections.abc import Mapping
 from typing import Any
 
 from quodeq._cli_env import ENV_POOL_BUDGET, cli_environ
+from quodeq.core.run.settings import SOURCE_FLAG
 from quodeq.core.run.research import RESEARCH_FLAG, ResearchProfile, research_conflict, research_profile
 from quodeq.shared.logging import log_warning
 
 SOURCE_RESEARCH = "research"
 # The arguments attribute listing the settings the profile filled in.
 _FILLED_ATTR = "research_filled"
+# The on/off flags the profile turns on (parser dest, also the settings key).
+_PROFILE_FLAGS = ("clean_scan", "require_complete", "exclusive")
 _ENV_TIME_LIMITS = ("QUODEQ_TIME_LIMIT", ENV_POOL_BUDGET)
 
 
@@ -56,9 +59,8 @@ def apply_research_profile(args: argparse.Namespace, env: Mapping[str, str] | No
         return f"Error: {conflict}"
     profile = research_profile()
     filled: list[str] = []
-    _fill(args, "clean_scan", profile.clean_scan, filled, "clean_scan")
-    _fill(args, "require_complete", profile.require_complete, filled, "require_complete")
-    _fill(args, "exclusive", profile.exclusive, filled, "exclusive")
+    for dest in _PROFILE_FLAGS:
+        _fill(args, dest, getattr(profile, dest), filled, dest)
     if getattr(args, "pool_budget", None) is None:
         ignored = [name for name in _ENV_TIME_LIMITS if cli_environ(env).get(name) is not None]
         if ignored:
@@ -89,5 +91,8 @@ def research_settings(
         "adaptive_retries": adaptive_retries,
         "stop_after_failures": stop_after_failures,
     }
-    filled = (*getattr(args, _FILLED_ATTR, ()), "adaptive_retries", "stop_after_failures")
-    return run, {key: SOURCE_RESEARCH for key in filled}
+    filled = getattr(args, _FILLED_ATTR, ())
+    # A flag the user gave keeps the source a flag has; what the profile set is ``research``.
+    sources = {key: SOURCE_FLAG for key in _PROFILE_FLAGS if key not in filled}
+    sources.update({key: SOURCE_RESEARCH for key in (*filled, "adaptive_retries", "stop_after_failures")})
+    return run, sources
