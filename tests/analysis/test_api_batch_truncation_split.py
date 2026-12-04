@@ -15,7 +15,9 @@ from unittest.mock import patch
 
 import pytest
 
+from quodeq.analysis.run_types import AnalysisOptions, RunConfig
 from quodeq.analysis.subagents.file_queue import FileQueue
+from quodeq.data.fs.file_records_store import read_calls
 from quodeq.analysis.subprocess import AnalysisConfig, run_analysis
 from quodeq.shared import cancellation
 
@@ -50,7 +52,10 @@ class _FakeClient:
         return SimpleNamespace(choices=[SimpleNamespace(finish_reason=reason, message=msg)])
 
 
-def _run(tmp_path: Path, monkeypatch, count: int, files_per_batch: int, truncates, effort=None):
+def _run(
+    tmp_path: Path, monkeypatch, count: int, files_per_batch: int, truncates, effort=None,
+    *, adaptive_retries: bool = True, run_config: RunConfig | None = None,
+):
     """Analyse *count* equally sized queued files (a dispatch call takes at
     most three); returns ``(calls made, {file: marker status})``, each call
     as ``(file names, thinking level)``.
@@ -75,6 +80,7 @@ def _run(tmp_path: Path, monkeypatch, count: int, files_per_batch: int, truncate
     cfg = AnalysisConfig(
         ai_cmd="ollama", ai_model=tmp_path.name, jsonl_file=jsonl, dimension="security",
         queue_path=tmp_path / "q.json", max_files_per_agent=10, agent_id="a1", ai_effort=effort,
+        adaptive_retries=adaptive_retries, run_config=run_config,
     )
     with patch("quodeq.analysis.subprocess.get_provider_configs", return_value=provider), \
          patch("quodeq.analysis._api_batch.assemble_api_prompt", side_effect=prompt_of_names), \
@@ -190,3 +196,37 @@ class TestAnAskedEffortIsNeverRaised:
         _run(tmp_path, monkeypatch, 1, 1, _only_without_thinking)
         calls, _ = _run(tmp_path, monkeypatch, 1, 1, _only_without_thinking, effort=_OFF)
         assert calls == [(["f0.py"], _OFF)]
+
+
+def _research_run_config(tmp_path: Path) -> RunConfig:
+    """A run with adaptive retries off and a run dir, so its calls are logged."""
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    options = AnalysisOptions(adaptive_retries=False, cache_root=tmp_path / "cache")
+    return RunConfig(src=tmp_path / "repo", language="python", run_dir=run_dir, options=options)
+
+
+class TestNoAdaptiveRetries:
+    """With adaptive retries off a cut answer is a failure for its files, recorded like any other."""
+
+    def test_a_cut_batch_is_not_sent_again(self, tmp_path, monkeypatch):
+        calls, markers = _run(tmp_path, monkeypatch, 3, 3, lambda names, effort: len(names) == 3,
+                              adaptive_retries=False)
+        assert calls == [(["f0.py", "f1.py", "f2.py"], _OFF)]
+        assert markers == {"f0.py": "error", "f1.py": "error", "f2.py": "error"}
+
+    def test_a_cut_single_file_gets_no_thinking_retry(self, tmp_path, monkeypatch):
+        calls, markers = _run(tmp_path, monkeypatch, 2, 1, _only_without_thinking, adaptive_retries=False)
+        assert calls == [(["f0.py"], _OFF), (["f1.py"], _OFF)]
+        assert markers == {"f0.py": "error", "f1.py": "error"}
+
+    def test_what_an_adaptive_run_learned_is_not_applied(self, tmp_path, monkeypatch):
+        _run(tmp_path, monkeypatch, 1, 1, _only_without_thinking)
+        calls, _ = _run(tmp_path, monkeypatch, 1, 1, _only_without_thinking, adaptive_retries=False)
+        assert calls == [(["f0.py"], _OFF)]
+
+    def test_the_cut_call_is_logged_as_an_error_for_its_files(self, tmp_path, monkeypatch):
+        config = _research_run_config(tmp_path)
+        _run(tmp_path, monkeypatch, 2, 2, lambda names, effort: True, adaptive_retries=False, run_config=config)
+        [call] = read_calls(config.run_dir, "security")
+        assert (call["files"], call["status"], call["truncated"]) == (["f0.py", "f1.py"], "error", True)

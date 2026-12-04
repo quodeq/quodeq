@@ -127,8 +127,11 @@ def make_persist_fn(
 def resolve_failure_streak_threshold(opts: AnalysisOptions) -> int:
     """Return the effective breaker threshold from the options field.
 
-    0 disables; negative values clamp to 0.
+    0 disables; negative values clamp to 0. A run that does not stop after
+    failures (``stop_after_failures`` off) has the breaker off.
     """
+    if not opts.stop_after_failures:
+        return 0
     return max(0, opts.failure_streak_threshold)
 
 

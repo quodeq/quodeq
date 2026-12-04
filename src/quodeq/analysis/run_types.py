@@ -93,6 +93,13 @@ class AnalysisOptions:
     # Consecutive whole-agent failures before the pool cancels the run
     # (QUODEQ_AGENT_FAILURE_STREAK, resolved by the CLI). 0 disables.
     agent_failure_streak_limit: int = AGENT_FAILURE_STREAK_DEFAULT
+    # False: a cut-off answer is a recorded failure for its files, never
+    # re-sent in smaller pieces or with thinking allowed, and no model's
+    # thinking is switched on part way through the run.
+    adaptive_retries: bool = True
+    # False: files failing in a row never stop a dimension (the breaker set
+    # by ``failure_streak_threshold`` is off); every file is tried.
+    stop_after_failures: bool = True
     # Single-agent dimension ceilings when ``max_turns``/``max_duration`` are
     # unset (QUODEQ_DEFAULT_MAX_TURNS/DURATION, resolved by the CLI). Pool
     # agents never read them.
