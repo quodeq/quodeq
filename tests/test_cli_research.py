@@ -8,11 +8,12 @@ from pathlib import Path
 import pytest
 
 from quodeq import cli_evaluation
-from quodeq.analysis.runner import AnalysisOptions
+from quodeq.analysis.runner import AnalysisOptions, EvaluationError
 from quodeq.analysis.run_types import RunConfig
 from quodeq.cli_dry_run import dry_runs_root
 from quodeq.cli_parser import build_parser
 from quodeq.cli_research import apply_research_profile
+from quodeq.cli_run_identity import record_run_start
 from quodeq.cli_run_settings import run_settings
 
 
@@ -135,3 +136,24 @@ def test_no_time_limit_reaches_the_analysis_options():
     options = cli_evaluation.build_analysis_options(None, locals_, cli_evaluation.resolve_limits(args, env={}))
     assert (options.time_limit, options.incremental) == (0, False)
     assert (options.adaptive_retries, options.stop_after_failures) == (False, False)
+
+
+_UNREACHABLE = {"server": "ollama", "reachable": False, "errors": ["/api/version: refused"]}
+
+
+def test_research_refuses_a_model_server_that_cannot_say_which_model_it_serves(tmp_path, monkeypatch):
+    monkeypatch.setattr("quodeq.cli_run_identity.record_run_identity", lambda *a, **k: _UNREACHABLE)
+    monkeypatch.setattr("quodeq.cli_run_identity.record_run_settings", lambda *a, **k: None)
+    args = _research()
+    with pytest.raises(EvaluationError, match="--research needs the model's identity"):
+        record_run_start(args, _config(args), tmp_path, provider="ollama", model="m")
+
+
+def test_a_research_dry_run_only_warns_and_a_normal_run_never_checks(tmp_path, monkeypatch, caplog):
+    monkeypatch.setattr("quodeq.cli_run_identity.record_run_identity", lambda *a, **k: _UNREACHABLE)
+    monkeypatch.setattr("quodeq.cli_run_identity.record_run_settings", lambda *a, **k: None)
+    dry = _research("--dry-run")
+    record_run_start(dry, _config(dry), tmp_path, provider="ollama", model="m")
+    assert "A real run would not start" in caplog.text
+    normal = _parse()
+    record_run_start(normal, _config(normal), Path(tmp_path), provider="ollama", model="m")

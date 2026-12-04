@@ -1,10 +1,10 @@
-"""The research profile and its conflicts (pure)."""
+"""The research profile, its conflicts and the model identity it needs (pure)."""
 from __future__ import annotations
 
 import pytest
 
 from quodeq.core.run.research import (
-    NO_TIME_LIMIT, ResearchProfile, research_conflict, research_profile,
+    NO_TIME_LIMIT, ResearchProfile, identity_problem, research_conflict, research_profile,
 )
 
 
@@ -29,3 +29,24 @@ def test_other_options_go_with_research():
     chosen = {"legacy_incremental": False, "diff_from": None, "scope": "src", "evidence_only": True,
               "clean_scan": True, "pool_budget": 600}
     assert research_conflict(chosen) is None
+
+
+_OLLAMA_OK = {"server": "ollama", "reachable": True, "server_version": "0.12.0",
+              "model": {"digest": "abc123", "size": 1}}
+
+
+def test_a_full_ollama_identity_is_enough():
+    assert identity_problem(_OLLAMA_OK) is None
+    assert identity_problem({"server": "llamacpp", "reachable": True, "model": {"id": "m"}}) is None
+
+
+@pytest.mark.parametrize("identity, says", [
+    (None, "was not asked"),
+    ({"unavailable": "OSError: boom"}, "could not be asked: OSError: boom"),
+    ({"server": "ollama", "reachable": False, "errors": ["/api/version: refused"]}, "did not answer"),
+    ({"server": "omlx", "reachable": True, "errors": ["/v1/models: no model named 'm'"]}, "does not list"),
+    ({**_OLLAMA_OK, "server_version": None}, "server version"),
+    ({**_OLLAMA_OK, "model": {"size": 1}}, "model digest"),
+])
+def test_an_unreadable_identity_is_a_problem(identity, says):
+    assert says in identity_problem(identity)
