@@ -1,0 +1,137 @@
+"""``quodeq evaluate --research``: the flag, its conflicts, its settings and its record."""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import pytest
+
+from quodeq import cli_evaluation
+from quodeq.analysis.runner import AnalysisOptions
+from quodeq.analysis.run_types import RunConfig
+from quodeq.cli_dry_run import dry_runs_root
+from quodeq.cli_parser import build_parser
+from quodeq.cli_research import apply_research_profile
+from quodeq.cli_run_settings import run_settings
+
+
+def _parse(*argv: str) -> argparse.Namespace:
+    return build_parser().parse_args(["evaluate", "repo", *argv])
+
+
+def _research(*argv: str, env: dict[str, str] | None = None) -> argparse.Namespace:
+    args = _parse("--research", *argv)
+    assert apply_research_profile(args, env=env or {}) is None
+    return args
+
+
+def test_the_flag_is_off_by_default_and_leaves_a_normal_run_alone():
+    args = _parse()
+    before = dict(vars(args))
+    assert args.research is False and apply_research_profile(args, env={}) is None
+    assert vars(args) == before
+
+
+def test_research_resolves_onto_the_existing_settings():
+    args = _research()
+    assert (args.clean_scan, args.require_complete, args.exclusive, args.pool_budget) == (True, True, True, 0)
+    limits = cli_evaluation.resolve_limits(args, env={})
+    assert (limits.incremental, limits.time_limit) == (False, 0)
+    assert (limits.adaptive_retries, limits.stop_after_failures) == (False, False)
+
+
+def test_a_normal_run_keeps_both_switches_on():
+    limits = cli_evaluation.resolve_limits(_parse(), env={})
+    assert (limits.adaptive_retries, limits.stop_after_failures) == (True, True)
+
+
+def test_an_explicit_time_limit_is_honoured():
+    args = _research("--time-limit", "900")
+    assert args.pool_budget == 900 and "time_limit_s" not in args.research_filled
+
+
+def test_a_time_limit_from_the_environment_is_ignored_with_a_warning(caplog):
+    args = _research(env={"QUODEQ_TIME_LIMIT": "300"})
+    assert args.pool_budget == 0 and "QUODEQ_TIME_LIMIT is ignored by --research" in caplog.text
+
+
+@pytest.mark.parametrize("argv, flag", [
+    (["--incremental"], "--incremental"),
+    (["--diff-from", "origin/develop"], "--diff-from"),
+])
+def test_contradictory_flags_stop_the_run_before_it_starts(argv, flag, caplog, monkeypatch):
+    monkeypatch.setattr(cli_evaluation, "resolve_evaluation_inputs", pytest.fail)
+    assert cli_evaluation.run_evaluate(_parse("--research", *argv)) == 2
+    assert f"--research cannot be combined with {flag}" in caplog.text
+
+
+def _config(args: argparse.Namespace) -> RunConfig:
+    limits = cli_evaluation.resolve_limits(args, env={})
+    options = AnalysisOptions(time_limit=limits.time_limit, incremental=limits.incremental,
+                              adaptive_retries=limits.adaptive_retries,
+                              stop_after_failures=limits.stop_after_failures)
+    return RunConfig(src=".", language="python", options=options)
+
+
+def test_the_settings_record_says_research_and_what_it_set():
+    args = _research("--require-complete")
+    run, sources = run_settings(args, _config(args), provider="ollama", model="m", env={}, argv=[])
+    assert (run["research"], run["exclusive"], run["adaptive_retries"], run["stop_after_failures"]) == (
+        True, True, False, False)
+    assert (run["clean_scan"], run["require_complete"], run["time_limit_s"], run["time_limit_auto"]) == (
+        True, True, 0, False)
+    assert (sources["time_limit_s"], sources["clean_scan"], sources["adaptive_retries"]) == ("research",) * 3
+    assert sources["require_complete"] == "flag"
+
+
+@pytest.mark.parametrize("provider, exclusive", [("ollama", True), ("openrouter", False), ("claude", False)])
+def test_exclusive_is_recorded_only_where_the_run_gets_a_server_to_itself(provider, exclusive):
+    """A local model server is queued; a cloud API or a CLI agent never is, so nothing is exclusive."""
+    args = _research()
+    run, sources = run_settings(args, _config(args), provider=provider, model="m", env={}, argv=[])
+    assert (run["exclusive"], sources["exclusive"]) == (exclusive, "research")
+
+
+def test_a_normal_record_has_no_research_keys():
+    args = _parse()
+    run, sources = run_settings(args, _config(args), provider="ollama", model="m", env={}, argv=[])
+    keys = {"research", "exclusive", "adaptive_retries", "stop_after_failures"}
+    assert not keys & set(run) and not keys & set(sources)
+
+
+def _dry_run_record(tmp_path, monkeypatch, capsys, *flags: str) -> dict:
+    """Dry-run a one-file repo with *flags*; the settings record from stdout's last JSON line."""
+    monkeypatch.setenv("AI_PROVIDER", "claude")
+    monkeypatch.delenv("AI_CMD", raising=False)
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "a.py").write_text("x = 1\n", encoding="utf-8")
+    args = build_parser().parse_args(["evaluate", str(src), "--dry-run", "-d", "security", *flags])
+    assert cli_evaluation.run_evaluate(args) == 0
+    last = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert last["settings"] == json.loads(Path(last["settings_path"]).read_text(encoding="utf-8"))
+    return last["settings"]
+
+
+def test_a_research_dry_run_prints_the_profile(tmp_path, capsys, monkeypatch):
+    run = _dry_run_record(tmp_path, monkeypatch, capsys, "--research")["run"]
+    assert (run["research"], run["adaptive_retries"], run["stop_after_failures"]) == (True, False, False)
+    assert (run["clean_scan"], run["require_complete"], run["time_limit_s"], run["time_limit_auto"]) == (
+        True, True, 0, False)
+    assert [p.name for p in dry_runs_root().iterdir()]
+
+
+def test_a_normal_dry_run_writes_no_new_key(tmp_path, capsys, monkeypatch):
+    record = _dry_run_record(tmp_path, monkeypatch, capsys)
+    keys = {"research", "exclusive", "adaptive_retries", "stop_after_failures"}
+    assert not keys & set(record["run"]) and not keys & set(record["sources"])
+
+
+def test_no_time_limit_reaches_the_analysis_options():
+    """0 is "no limit" all the way down: the options carry 0, never None (the automatic limit)."""
+    args = _research()
+    locals_ = cli_evaluation.RunConfigLocals(None, None, None, None, False)
+    options = cli_evaluation.build_analysis_options(None, locals_, cli_evaluation.resolve_limits(args, env={}))
+    assert (options.time_limit, options.incremental) == (0, False)
+    assert (options.adaptive_retries, options.stop_after_failures) == (False, False)

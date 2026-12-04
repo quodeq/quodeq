@@ -18,6 +18,8 @@ import quodeq
 from quodeq._cli_env import ENV_REQUIRE_COMPLETE, cli_environ, resolve_require_complete
 from quodeq.analysis.effort import run_model_levels
 from quodeq.analysis.runner import RunConfig
+from quodeq.cli_research import is_research, research_settings
+from quodeq.cli_server_queue import queued_server_key
 from quodeq.core.run.settings import SOURCE_ENV, value_source
 from quodeq.core.run.temperature import DEFAULT_TEMPERATURE, takes_temperature
 from quodeq.data.fs.run_settings_store import write_run_settings
@@ -97,6 +99,11 @@ def run_settings(
         sources["seed"] = SOURCE_ENV
     if opts.files_per_call is not None:
         sources["files_per_call"] = SOURCE_ENV
+    research_run, research_sources = research_settings(
+        args, adaptive_retries=opts.adaptive_retries, stop_after_failures=opts.stop_after_failures,
+        queued=is_research(args) and queued_server_key(provider) is not None)
+    run.update(research_run)
+    sources.update(research_sources)
     return run, sources
 
 

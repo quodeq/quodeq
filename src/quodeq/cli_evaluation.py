@@ -80,6 +80,7 @@ from quodeq.config.analysis_env import ai_seed_error, ai_temperature_error
 from quodeq.core.run.exit_code import RunExitCode
 from quodeq.cli_server_queue import queue_args_error
 from quodeq.cli_dry_run import is_dry_run, report_dry_run, route_dry_run_output
+from quodeq.cli_research import apply_research_profile
 from quodeq.llm_bridge.thinking_levels import model_thinking_values
 
 
@@ -231,6 +232,10 @@ def _check_evaluate_args(args: argparse.Namespace) -> int | None:
 
 def run_evaluate(args: argparse.Namespace) -> int:
     """Run the evaluation pipeline."""
+    research_error = apply_research_profile(args)
+    if research_error is not None:
+        log_error(research_error)
+        return RunExitCode.BAD_ARGUMENTS
     early_exit = _check_evaluate_args(args)
     if early_exit is not None:
         return early_exit
