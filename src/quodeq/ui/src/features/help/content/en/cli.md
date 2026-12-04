@@ -27,6 +27,21 @@ The dashboard is one subcommand of the `quodeq` CLI. The rest run headless: scri
 - `--diff-from <ref>` analyze only the files changed since a git ref. Evidence only, no scores: grading part of a codebase would mislead.
 - `--output <dir>` write the run somewhere other than `~/.quodeq/evaluations`.
 - `--dry-run` walk the whole run without calling a model and print the settings it resolved (provider, model, effort, temperature and where each came from): the last line of its output is one JSON object with those settings and the path of their `settings.json`. It evaluates nothing, so it never shows up in History or the scores. Its run folder goes to `~/.quodeq/dry-runs`, whatever `--output` says, and only the last 10 dry runs of each project are kept there.
+- `--research` for experiments, see *Research runs* below.
+
+### Research runs
+
+`--research` makes every run of an experiment the same way, with one flag instead of several set by hand.
+
+- It implies `--clean-scan`, `--require-complete` and `--exclusive`. Exclusive only applies on a local model server: cloud APIs and the CLI providers are not queued.
+- It sets no time limit. A `--time-limit` you give is still honoured; `QUODEQ_TIME_LIMIT` is not.
+- An answer cut off by the output budget is recorded as a failure for its files, like any other failed call. It is not sent again in smaller pieces or with thinking allowed, and the run never turns a model's thinking on part way through.
+- Files failing in a row never stop it. It goes through every file and counts the failures; with `--require-complete`, a run with failed files exits with 5.
+- On a local model server it does not start unless the server says which model it serves: for Ollama, the server version and the model digest. A dry run only warns.
+- It keeps the files per call (`QUODEQ_FILES_PER_CALL`) and the re-asks that repair a malformed answer.
+- It cannot be combined with `--incremental` or `--diff-from`: the command stops with exit code 2.
+
+The run's `settings.json` records `research: true` under `run`, with `exclusive` (true only on a local model server, where the run has it to itself), `adaptive_retries` and `stop_after_failures`, and marks each value the flag set with the source `research`. `--research --dry-run` prints the same record.
 
 ### Exit codes of quodeq evaluate
 
