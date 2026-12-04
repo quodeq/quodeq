@@ -35,6 +35,9 @@ class AnalysisConfig:
     ai_cmd_path: str | None = None
     # Reasoning effort (AI_EFFORT); None leaves the CLI on its own default.
     ai_effort: str | None = None
+    # The run's AnalysisOptions.adaptive_retries: False records a cut-off
+    # answer as a failure instead of re-sending it.
+    adaptive_retries: bool = True
     # Result-cache root the findings server writes under (``--cache-root``).
     # ``run_analysis`` fills it from the environment when the caller left it unset.
     cache_root: Path | None = None

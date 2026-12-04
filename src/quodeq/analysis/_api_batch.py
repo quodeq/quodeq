@@ -243,9 +243,11 @@ def dispatch_api_batches(
     that is still truncated is sent once more with thinking allowed, and when
     that answer is complete the model keeps thinking on; see ``_api_thinking``.
     An effort the user picked is never raised, so that last step only runs
-    on Default.
+    on Default. With ``cfg.adaptive_retries`` off none of this happens: a cut
+    answer is recorded as a failure for its files, like any other failed call.
     """
-    adaptive = not cfg.ai_effort
+    retries = cfg.adaptive_retries
+    adaptive = retries and not cfg.ai_effort
     if adaptive:
         api_config = apply_learned_thinking(api_config)
     record_call_settings(
@@ -261,7 +263,7 @@ def dispatch_api_batches(
             _log.info("Cancellation requested -- stopping API batch dispatch")
             break
         batch = queue.popleft()
-        can_retry = len(batch) > 1 or thinking_config is not None
+        can_retry = retries and (len(batch) > 1 or thinking_config is not None)
         truncated = _dispatch_one_batch(batch, ctx, cfg, api_config, defer_truncated=can_retry)
         if not (truncated and can_retry):
             continue

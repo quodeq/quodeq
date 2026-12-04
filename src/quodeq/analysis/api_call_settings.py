@@ -27,15 +27,25 @@ BATCHING_MODE = "size_budgeted"
 TRUNCATED_RETRY = "halves_then_thinking"
 # With an effort the user picked, thinking is never raised for a cut answer.
 TRUNCATED_RETRY_PINNED = "halves"
+# Adaptive retries off (``--research``): a cut answer is a failure for its files.
+TRUNCATED_RETRY_NONE = "none"
+
+
+def _truncated_retry(*, adaptive_thinking: bool, truncated_retry: bool) -> str:
+    if not truncated_retry:
+        return TRUNCATED_RETRY_NONE
+    return TRUNCATED_RETRY if adaptive_thinking else TRUNCATED_RETRY_PINNED
 
 
 def call_settings(
     api_config: ApiRunnerConfig, env: Mapping[str, str], *, adaptive_thinking: bool = True,
+    truncated_retry: bool = True,
 ) -> dict[str, Any]:
     """The call settings of *api_config*, resolved as the calls send them.
 
     *adaptive_thinking* is False when the run asked for an effort, so a cut
-    answer is never re-sent with thinking raised.
+    answer is never re-sent with thinking raised. *truncated_retry* is False
+    when the run turned adaptive retries off, so a cut answer is not re-sent at all.
     """
     kwargs, read_timeout_s = request_shape(api_config)
     extra = kwargs.get("extra_body", {})
@@ -53,7 +63,7 @@ def call_settings(
         "n_subagents": api_config.n_subagents,
         "batching": BATCHING_MODE,
         "batch_prompt_chars": api_prompt_char_budget(env),
-        "truncated_retry": TRUNCATED_RETRY if adaptive_thinking else TRUNCATED_RETRY_PINNED,
+        "truncated_retry": _truncated_retry(adaptive_thinking=adaptive_thinking, truncated_retry=truncated_retry),
         "finding_repair": api_config.repair_enabled,
         "sources": {
             "temperature": value_source(flag=False, env=ai_temperature(env) is not None),
@@ -76,12 +86,14 @@ def record_call_settings(
 
     *files_per_call* is the run's QUODEQ_FILES_PER_CALL as the batching
     resolved it (None: unset); *queued* is False for the single-agent run
-    whose files did not come off a queue.
+    whose files did not come off a queue. A cut answer is re-sent only when
+    ``cfg.adaptive_retries`` is on.
     """
     run_dir = getattr(cfg.run_config, "run_dir", None)
     if run_dir is None:
         return
-    settings = call_settings(api_config, env, adaptive_thinking=adaptive_thinking)
+    settings = call_settings(
+        api_config, env, adaptive_thinking=adaptive_thinking, truncated_retry=getattr(cfg, "adaptive_retries", True))
     # How the files were queued, so a reader knows which files shared a call.
     settings["file_order"] = FILE_ORDER
     # The most files one call carries, the re-sent halves of a cut answer

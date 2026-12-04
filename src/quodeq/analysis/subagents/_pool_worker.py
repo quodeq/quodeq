@@ -69,6 +69,7 @@ def build_agent_config(
         heartbeat_interval=bc.heartbeat_interval, heartbeat_callback=bc.heartbeat_callback,
         ai_cmd=bc.ai_cmd, ai_model=bc.ai_model, max_turns=bc.max_turns,
         ai_cmd_path=bc.ai_cmd_path, ai_effort=bc.ai_effort, cache_root=bc.cache_root,
+        adaptive_retries=bc.adaptive_retries,
         max_duration=agent_dur,
         compiled_dir=bc.compiled_dir, dimension=wctx.dimension,
         queue_path=wctx.queue_path, agent_id=agent_id,

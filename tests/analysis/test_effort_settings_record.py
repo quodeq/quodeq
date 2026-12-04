@@ -36,7 +36,7 @@ class _FakeClient:
         return SimpleNamespace(choices=[SimpleNamespace(finish_reason="stop", message=msg)])
 
 
-def _record_for(tmp_path: Path, monkeypatch, effort: str | None) -> dict:
+def _record_for(tmp_path: Path, monkeypatch, effort: str | None, *, adaptive_retries: bool = True) -> dict:
     """Run one API dimension the way ``quodeq evaluate`` does and read its settings.json."""
     monkeypatch.setattr("sys.argv", ["quodeq", "evaluate"])
     repo, run_dir = tmp_path / "repo", tmp_path / "run"
@@ -49,7 +49,8 @@ def _record_for(tmp_path: Path, monkeypatch, effort: str | None) -> dict:
     record_run_settings(args, run_config, run_dir, provider="ollama", model="m",
                         thinking_values=lambda *_: _MODEL_VALUES)
     cfg = AnalysisConfig(ai_cmd="ollama", ai_model="m", ai_effort=effort, dimension="security",
-                         jsonl_file=tmp_path / "e.jsonl", run_config=run_config)
+                         jsonl_file=tmp_path / "e.jsonl", run_config=run_config,
+                         adaptive_retries=adaptive_retries)
     with patch("quodeq.analysis.subprocess.get_provider_configs", return_value=_OLLAMA), \
          patch("quodeq.analysis._api_batch.assemble_api_prompt", return_value="prompt"), \
          patch("openai.OpenAI", side_effect=_FakeClient):
@@ -71,6 +72,12 @@ def test_default_effort_sends_thinking_off_and_may_raise_it(tmp_path, monkeypatc
     record = _record_for(tmp_path, monkeypatch, None)
     assert (record["run"]["effort"], record["api"]["reasoning_effort"]) == (None, "none")
     assert record["api"]["truncated_retry"] == "halves_then_thinking"
+
+
+@pytest.mark.parametrize("effort", [None, "high"])
+def test_without_adaptive_retries_a_cut_answer_is_never_sent_again(tmp_path, monkeypatch, effort):
+    record = _record_for(tmp_path, monkeypatch, effort, adaptive_retries=False)
+    assert record["api"]["truncated_retry"] == "none"
 
 
 def test_the_record_names_the_file_order_rule(tmp_path, monkeypatch):

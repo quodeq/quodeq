@@ -25,6 +25,7 @@ def shared_analysis_config_kwargs(config: "RunConfig") -> dict[str, Any]:
         "ai_cmd": config.ai_cmd,
         "ai_cmd_path": config.options.ai_cmd_path,
         "ai_effort": config.options.ai_effort,
+        "adaptive_retries": config.options.adaptive_retries,
         "cache_root": config.options.cache_root,
         "drop_counter": config.drop_counter,
         "mcp_registry": config.mcp_registry,
