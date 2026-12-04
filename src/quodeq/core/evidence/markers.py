@@ -33,3 +33,17 @@ class FileDoneStatus(StrEnum):
 # The file_done JSONL entries' "_marker" value; read back alongside
 # FileDoneStatus above by every reader listed in the module docstring.
 JSONL_MARKER_FILE_DONE = "file_done"
+
+# The optional "cause" of an ``error`` marker, machine-readable beside the
+# human "reason". Written by the API runner only; a worker model's own
+# ``mark_file_done`` call never sets it.
+MARKER_CAUSE_KEY = "cause"
+
+
+class FileDoneCause(StrEnum):
+    """Why a file's model call failed, when quodeq itself knows."""
+
+    # The model server was not reached or did not answer: connection refused
+    # or reset, DNS, a timeout (connect or read), or an HTTP 5xx. Not a cut
+    # answer and not a 4xx such as a context overflow: those are answers.
+    NO_ANSWER = "no_answer"
