@@ -52,7 +52,7 @@ from quodeq.analysis.cache._persist_watcher import (
     make_persist_fn,
     periodic_persist,
 )
-from quodeq.analysis.cache.failure_breaker import build_failure_breaker
+from quodeq.analysis.cache.failure_breaker import build_failure_breaker, settle_trip
 from quodeq.analysis.cache._replay import (
     compute_files_read,
     emit_cached_findings,  # noqa: F401 -- re-export
@@ -150,6 +150,10 @@ def _prepare_miss_dispatch(config: RunConfig, dim_id: str, cctx: CacheContext) -
     return miss_config
 
 
+def _with_files(config: RunConfig, files: set[str]) -> RunConfig:
+    return replace(config, options=replace(config.options, incremental_file_filter=files))
+
+
 def _start_watchers(
     config: RunConfig, dim_id: str, cctx: CacheContext, persist_interval_s: float,
 ) -> tuple[threading.Event, threading.Thread, FailureStreakWatcher]:
@@ -171,7 +175,7 @@ def _start_watchers(
     if not cctx.jsonl.exists():
         cctx.jsonl.touch()
 
-    breaker = build_failure_breaker(config, dim_id, cctx.jsonl)
+    breaker = build_failure_breaker(config, cctx.jsonl)
     breaker.start()
     return stop_event, watcher, breaker
 
@@ -260,8 +264,13 @@ def _dispatch_misses_with_watchers(
         watcher.join()
         breaker.stop_and_join(timeout=STOP_JOIN_TIMEOUT_S)
     if breaker.trip_event is not None:
-        _release_breaker_cancel(dim_id, cctx, breaker.trip_event)
-        return _handle_breaker_trip(config, dispatch.ctx, cctx)
+        left = settle_trip(config, dim_id, breaker, dispatch.miss_config.options.incremental_file_filter or ())
+        if left:  # a void dead-server trip: a call in flight succeeded, so send the rest
+            dispatch = replace(dispatch, miss_config=_with_files(dispatch.miss_config, left))
+            return _dispatch_misses_with_watchers(config, dim_id, cctx, dispatch, persist_interval_s)
+        if left is None:
+            _release_breaker_cancel(dim_id, cctx, breaker.trip_event)
+            return _handle_breaker_trip(config, dispatch.ctx, cctx)
     return _handle_dispatch_result(
         config, dispatch.ctx, cctx, miss_evidence,
     )
