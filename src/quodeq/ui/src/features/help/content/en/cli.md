@@ -35,6 +35,7 @@ The dashboard is one subcommand of the `quodeq` CLI. The rest run headless: scri
 
 - It implies `--clean-scan`, `--require-complete` and `--exclusive`. Exclusive only applies on a local model server: cloud APIs and the CLI providers are not queued.
 - It sets no time limit. A `--time-limit` you give is still honoured; `QUODEQ_TIME_LIMIT` is not.
+- It sets no cap on one dimension's time when the dimension runs as a single agent (otherwise 30 minutes, `QUODEQ_DEFAULT_MAX_DURATION`). A `--max-duration` you give is still honoured; `QUODEQ_MAX_DURATION` and `QUODEQ_DEFAULT_MAX_DURATION` are not. The value is recorded in `settings.json` as `max_duration_s` (`null` means no cap).
 - An answer cut off by the output budget is recorded as a failure for its files, like any other failed call. It is not sent again in smaller pieces or with thinking allowed, and the run never turns a model's thinking on part way through.
 - Files failing in a row never stop it. It goes through every file and counts the failures; with `--require-complete`, a run with failed files exits with 5. A model server that dies still stops it: when the file pool's agents keep failing without reading a file, the run stops with exit code 4.
 - On Ollama, llama.cpp or oMLX it does not start unless the server says which model it serves, for every model the run calls (the file pool's too): for Ollama, the server version and the model digest. A custom endpoint is not checked. A dry run only warns.

@@ -102,9 +102,9 @@ class AnalysisOptions:
     stop_after_failures: bool = True
     # Single-agent dimension ceilings when ``max_turns``/``max_duration`` are
     # unset (QUODEQ_DEFAULT_MAX_TURNS/DURATION, resolved by the CLI). Pool
-    # agents never read them.
+    # agents never read them. A None duration is no cap (``--research``).
     default_max_turns: int = DEFAULT_MAX_TURNS_DEFAULT
-    default_max_duration: int = DEFAULT_MAX_DURATION_DEFAULT
+    default_max_duration: int | None = DEFAULT_MAX_DURATION_DEFAULT
 
 
 @dataclass

@@ -7,6 +7,8 @@ place, what experiment runs used to set by hand:
 - require-complete (a run that leaves a file unread exits 5);
 - exclusive use of the model server (no other quodeq run shares it);
 - no default time limit (an explicit ``--time-limit`` is still honoured);
+- no default cap on one dimension's seconds on the single-agent path (an
+  explicit ``--max-duration`` is still honoured);
 - no adaptive retries: a cut-off answer is a recorded failure for its files,
   never re-sent in smaller pieces or with thinking allowed, and the run never
   switches a model's thinking on part way;
@@ -46,6 +48,8 @@ class ResearchProfile:
     require_complete: bool = True
     exclusive: bool = True
     time_limit_s: int = NO_TIME_LIMIT
+    # The single-agent cap on one dimension's seconds: None means no cap.
+    max_duration_s: int | None = None
     adaptive_retries: bool = False
     stop_after_failures: bool = False
 

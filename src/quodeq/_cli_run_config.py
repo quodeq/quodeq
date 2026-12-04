@@ -83,7 +83,7 @@ class _RunLimits:
     failure_streak_threshold: int
     agent_failure_streak_limit: int
     default_max_turns: int
-    default_max_duration: int
+    default_max_duration: int | None
     adaptive_retries: bool = True
     stop_after_failures: bool = True
 
@@ -93,7 +93,7 @@ def resolve_limits(args: argparse.Namespace, env: dict[str, str] | None = None) 
     profile = run_profile(args)
     return _RunLimits(
         max_turns=args.max_turns if args.max_turns is not None else cli_env_int(ENV_MAX_TURNS, None, env=env),
-        max_duration=args.max_duration if args.max_duration is not None else cli_env_int(ENV_MAX_DURATION, None, env=env),
+        max_duration=_max_duration(args, env, research=profile is not None),
         max_subagents=args.n_subagents,
         verify_findings=not no_verify(args, env=env),
         time_limit=resolve_time_limit(args, env=env),
@@ -109,10 +109,18 @@ def resolve_limits(args: argparse.Namespace, env: dict[str, str] | None = None) 
         failure_streak_threshold=_failure_streak_threshold(environ),
         agent_failure_streak_limit=agent_failure_streak_limit(environ),
         default_max_turns=default_max_turns(environ),
-        default_max_duration=default_max_duration(environ),
+        # A research run has no default cap on a dimension's time (None).
+        default_max_duration=profile.max_duration_s if profile else default_max_duration(environ),
         adaptive_retries=profile.adaptive_retries if profile else True,
         stop_after_failures=profile.stop_after_failures if profile else True,
     )
+
+
+def _max_duration(args: argparse.Namespace, env: dict[str, str] | None, *, research: bool) -> int | None:
+    """--max-duration, else QUODEQ_MAX_DURATION; a research run reads only the flag."""
+    if args.max_duration is not None or research:
+        return args.max_duration
+    return cli_env_int(ENV_MAX_DURATION, None, env=env)
 
 
 def _failure_streak_threshold(environ: Mapping[str, str]) -> int:
