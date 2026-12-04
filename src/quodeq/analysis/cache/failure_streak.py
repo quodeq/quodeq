@@ -10,11 +10,13 @@ from __future__ import annotations
 import json
 import logging
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from quodeq.analysis.errors import REASON_CIRCUIT_BREAKER
 from quodeq.analysis.mcp.schemas import JSONL_MARKER_FILE_DONE, FileDoneStatus
+from quodeq.core.evidence.markers import MARKER_CAUSE_KEY, FileDoneCause
 from quodeq.shared import cancellation
 
 _logger = logging.getLogger(__name__)
@@ -59,11 +61,26 @@ class TripEvent:
 
 
 class FailureStreakWatcher:
-    """Background watcher that trips cancellation on N consecutive errors."""
+    """Background watcher that trips cancellation on N consecutive errors.
 
-    def __init__(self, jsonl_path: Path, *, threshold: int):
-        self._jsonl_path = jsonl_path
+    With *before_success_only* it watches for a model server that does not
+    answer: it counts only ``error`` markers whose cause is ``no_answer``
+    (any other error is an answer and ends the streak), and trips only while
+    nothing has succeeded: no ``ok`` marker in this dimension and
+    *prior_success* (the run's earlier dimensions) False. A trip there is
+    provisional: calls in flight may still succeed, so the dimension runner
+    settles it once the pool has drained (``cache.failure_breaker``).
+    """
+
+    def __init__(
+        self, jsonl_path: Path, *, threshold: int, before_success_only: bool = False,
+        prior_success: Callable[[], bool] | None = None,
+    ):
+        self.jsonl_path = jsonl_path
         self._threshold = threshold
+        self.before_success_only = before_success_only
+        self._prior_success = prior_success
+        self._seen_ok = False
         self._stop = threading.Event()
         self._tripped = threading.Event()
         self._thread: threading.Thread | None = None
@@ -77,7 +94,7 @@ class FailureStreakWatcher:
         else:
             self._thread = threading.Thread(
                 target=self._run, daemon=True,
-                name=f"failure-streak-{self._jsonl_path.stem}",
+                name=f"failure-streak-{self.jsonl_path.stem}",
             )
         self._thread.start()
 
@@ -127,6 +144,8 @@ class FailureStreakWatcher:
         """
         if streak < self._threshold or self.trip_event is not None:
             return False
+        if self.before_success_only and self._succeeded():
+            return False
         if not cancellation.is_cancelled():
             event = TripEvent(streak=streak, recent=list(recent[-self._threshold:]))
             self.trip_event = event
@@ -140,16 +159,30 @@ class FailureStreakWatcher:
         self._tripped.set()
         return True
 
+    def _succeeded(self) -> bool:
+        """True once a file of this run was analysed: here, or in an earlier dimension.
+
+        Latched: it can never become False again, so earlier dimensions are
+        read at most until they show a success.
+        """
+        if not self._seen_ok and self._prior_success is not None and self._prior_success():
+            self._seen_ok = True
+        return self._seen_ok
+
+    def _counts(self, entry: dict) -> bool:
+        """Whether an ``error`` marker counts toward the streak."""
+        return not self.before_success_only or entry.get(MARKER_CAUSE_KEY) == FileDoneCause.NO_ANSWER
+
     def _scan_once(
         self, offset: int, streak: int, recent: list[FileError],
     ) -> tuple[int, int, list[FileError]]:
         try:
-            with self._jsonl_path.open("rb") as f:
+            with self.jsonl_path.open("rb") as f:
                 f.seek(offset)
                 chunk = f.read()
                 new_offset = f.tell()
         except OSError as e:
-            _logger.warning("Could not read failure-streak JSONL %s: %s", self._jsonl_path, e)
+            _logger.warning("Could not read failure-streak JSONL %s: %s", self.jsonl_path, e)
             return offset, streak, recent
         for raw in chunk.splitlines():
             raw = raw.strip()
@@ -165,7 +198,11 @@ class FailureStreakWatcher:
                 continue
             status = entry.get("status")
             if status == FileDoneStatus.OK:
+                self._seen_ok = True
                 streak = 0
+                recent = []
+            elif status == FileDoneStatus.ERROR and not self._counts(entry):
+                streak = 0  # an answer (cut, refused as too long...): the server is up
                 recent = []
             elif status == FileDoneStatus.ERROR:
                 streak += 1

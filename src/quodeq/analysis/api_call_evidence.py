@@ -40,12 +40,27 @@ def _causes(exc: BaseException) -> list[BaseException]:
     return chain
 
 
+_SERVER_ERROR_MIN = 500  # an HTTP status from here up: the server failed to answer
+
+
+def _no_answer(chain: list[BaseException], status: object) -> bool:
+    """True when the server was not reached or did not answer.
+
+    A refused or reset connection, a DNS failure or a timeout (connect or
+    read) raise transport errors; a 5xx is the server failing. A 4xx (a
+    context overflow, say) is an answer, and so is a cut one.
+    """
+    if any(isinstance(e, (openai.APIConnectionError, httpx.TransportError)) for e in chain):
+        return True
+    return isinstance(status, int) and status >= _SERVER_ERROR_MIN
+
+
 def call_error(exc: BaseException) -> dict[str, Any]:
-    """``class``, ``timeout``, ``read_timeout`` and the HTTP status of a failed call.
+    """``class``, ``timeout``, ``read_timeout``, ``no_answer`` and the HTTP status of a failed call.
 
     The SDK wraps the transport error (``APITimeoutError`` around
     ``httpx.ReadTimeout``), and a fatal provider error wraps the SDK one, so
-    the whole cause chain is looked at.
+    the whole cause chain is looked at. ``no_answer`` is ``_no_answer``.
     """
     chain = _causes(exc)
     sdk = next((e for e in chain if isinstance(e, openai.OpenAIError)), None)
@@ -56,6 +71,7 @@ def call_error(exc: BaseException) -> dict[str, Any]:
         "read_timeout": any(isinstance(e, httpx.ReadTimeout) for e in chain),
     }
     status = getattr(sdk, "status_code", None)
+    info["no_answer"] = _no_answer(chain, status)
     if isinstance(status, int):
         info["status_code"] = status
     return info

@@ -24,6 +24,7 @@ from quodeq.analysis.mcp.enricher import (
 from quodeq.analysis.mcp.finding_admission import ADMISSION_KEY, ADMISSION_UNMAPPED, unmapped_feedback
 from quodeq.analysis.mcp.receipt import Receipt, ReceiptStatus
 from quodeq.analysis.mcp.schemas import JSONL_MARKER_FILE_DONE, FileDoneStatus
+from quodeq.core.evidence.markers import MARKER_CAUSE_KEY
 from quodeq.shared.log_sink import SHARED_LOG
 from typing import TYPE_CHECKING, TextIO
 
@@ -198,7 +199,9 @@ class FindingsRouter:
         except (OSError, ValueError, KeyError, TypeError):  # event log must never break JSONL durability
             _logger.warning("FindingsRouter: event log emit failed (JSONL succeeded)", exc_info=True)
 
-    def mark_file_done(self, *, file: str, status: str, reason: str | None = None) -> None:
+    def mark_file_done(
+        self, *, file: str, status: str, reason: str | None = None, cause: str | None = None,
+    ) -> None:
         """Append a per-file completion marker to the JSONL.
 
         Used by the cache layer to decide which files are safely cached.
@@ -226,6 +229,8 @@ class FindingsRouter:
         payload: dict = {"_marker": JSONL_MARKER_FILE_DONE, "file": file, "status": status}
         if reason is not None:
             payload["reason"] = reason
+        if cause is not None:  # machine-readable, beside the human reason
+            payload[MARKER_CAUSE_KEY] = cause
         line = json.dumps(payload) + "\n"
         _locked_write(self._fh, line)
         if self._on_file_done is not None:

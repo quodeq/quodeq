@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Callable
 
 from quodeq.analysis._api_call import ApiRunnerConfig, call_api
 from quodeq.analysis.api_call_evidence import failed_call
+from quodeq.analysis.api_file_markers import mark_source_files_done
 from quodeq.analysis._api_response import CallOutcome
 from quodeq.analysis._api_enrichment import (
     derive_run_paths,
@@ -29,7 +30,6 @@ from quodeq.analysis.errors import FatalProviderError
 from quodeq.analysis.file_call_log import record_model_call
 from quodeq.analysis.mcp.precedent_signals import precedent_signals
 from quodeq.analysis.mcp.router import CompiledContext, FindingsRouter
-from quodeq.analysis.mcp.schemas import FileDoneStatus
 from quodeq.analysis.mcp.finding_admission import run_catalog
 from quodeq.analysis.server_turn import in_server_turn
 from quodeq.context.project_shape import detect_shape
@@ -146,32 +146,6 @@ def _resolve_run_collaborators(
     return event_log, cache_writer
 
 
-def _mark_source_files_done(
-    router: FindingsRouter,
-    source_file_paths: list[str] | None,
-    was_lossy: bool,
-    fatal_exc: FatalProviderError | None,
-) -> None:
-    """Mark every source file done: 'ok' on a clean call, 'error' on a lossy one.
-
-    Clean end-to-end call -> 'ok'; lossy call (model unreachable / network /
-    timeout) -> 'error'. The 'error' status is excluded from the cache's
-    ok_files set (files still re-dispatch next run), but lets the
-    failure-streak breaker and the post-run reachability guard see the
-    failure and fail the run loudly.
-    """
-    if not source_file_paths:
-        return
-    status = FileDoneStatus.ERROR if was_lossy else FileDoneStatus.OK
-    reason = None
-    if fatal_exc is not None:
-        reason = f"fatal provider error ({fatal_exc.reason}): {fatal_exc}"
-    elif was_lossy:
-        reason = "model call failed (unreachable or errored)"
-    for path in source_file_paths:
-        router.mark_file_done(file=path, status=status, reason=reason)
-
-
 @dataclass(frozen=True)
 class ApiAnalysisRequest:
     """Per-call inputs to ``run_api_analysis``: the prompt, its evidence sink,
@@ -253,7 +227,7 @@ def run_api_analysis(
     Both the CLI/MCP and API paths write per-dim evidence through this one
     sink, which owns atomic writes, dedup/enrichment, and the
     ``mark_file_done`` marker the V2 cache's ``ok_files`` filter reads. See
-    ``_mark_source_files_done`` for the marker contract and
+    ``api_file_markers`` for the marker contract and
     ``_call_model`` for the fatal-provider-error capture.
 
     ``request.run_config``/``request.dim_id`` enable the cache-write path via
@@ -296,5 +270,5 @@ def _write_findings(
             fh, context=ctx, event_log=event_log, on_file_done=cache_writer,
         )
         routed = router.receive_many(findings)
-        _mark_source_files_done(router, request.source_file_paths, was_lossy, fatal_exc)
+        mark_source_files_done(router, request.source_file_paths, outcome, fatal_exc)
     return len(routed) if isinstance(routed, list) else None

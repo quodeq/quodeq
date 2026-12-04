@@ -12,8 +12,10 @@ place, what experiment runs used to set by hand:
 - no adaptive retries: a cut-off answer is a recorded failure for its files,
   never re-sent in smaller pieces or with thinking allowed, and the run never
   switches a model's thinking on part way;
-- no stop after failures in a row: the run goes through every file and counts
-  the failures, and require-complete decides whether the run failed.
+- no stop after failures in a row once a file was analysed: the run goes
+  through every file and counts the failures, and require-complete decides
+  whether the run failed. A run in which nothing has succeeded still stops
+  (a dead model server).
 
 It leaves the files per call (``QUODEQ_FILES_PER_CALL``) and the JSON repair
 re-asks as they are.

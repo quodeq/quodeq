@@ -1,8 +1,7 @@
 """Background watcher that periodically persists in-flight cache entries.
 
-Split out of ``dimension_runner.py``: the watcher thread body and
-the failure-streak threshold resolution are self-contained pieces of the
-V2 cache-aware dimension processor. The thread itself is still constructed
+Split out of ``dimension_runner.py``: the watcher thread body is a
+self-contained piece of the V2 cache-aware dimension processor. The thread itself is still constructed
 in ``dimension_runner.py`` -- ``mock.patch("...dimension_runner.threading")``
 resolves where ``threading.Thread``/``threading.Event()`` are called, not
 where this module happens to live.
@@ -23,7 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from quodeq.analysis.run_types import AnalysisOptions, RunConfig
+from quodeq.analysis.run_types import RunConfig
 from quodeq.analysis.cache._dimension_context import CacheContext
 from quodeq.analysis.cache._jsonl_state import DispatchJsonlState
 from quodeq.analysis.cache._key_provenance import hash_prompts_combined
@@ -122,17 +121,6 @@ def make_persist_fn(
         )
 
     return _persist_now
-
-
-def resolve_failure_streak_threshold(opts: AnalysisOptions) -> int:
-    """Return the effective breaker threshold from the options field.
-
-    0 disables; negative values clamp to 0. A run that does not stop after
-    failures (``stop_after_failures`` off) has the breaker off.
-    """
-    if not opts.stop_after_failures:
-        return 0
-    return max(0, opts.failure_streak_threshold)
 
 
 def periodic_persist(

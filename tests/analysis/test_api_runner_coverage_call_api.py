@@ -181,7 +181,7 @@ def test_read_timeout_keeps_duration_and_says_read_timeout():
         timeout.__cause__ = transport
     outcome = _call_raising(timeout)
     assert outcome.was_lossy and isinstance(outcome.duration_s, float)
-    assert outcome.error == {"class": "APITimeoutError", "timeout": True, "read_timeout": True}
+    assert outcome.error == {"class": "APITimeoutError", "timeout": True, "read_timeout": True, "no_answer": True}
 
 
 def test_server_error_keeps_status_and_reported_tokens():
@@ -190,5 +190,6 @@ def test_server_error_keeps_status_and_reported_tokens():
     body = {"error": "overloaded", "usage": {"prompt_tokens": 900, "completion_tokens": 12}}
     response = httpx.Response(500, request=_FAIL_REQUEST, json=body)
     outcome = _call_raising(openai.APIStatusError("server said no", response=response, body=body))
-    assert outcome.error == {"class": "APIStatusError", "timeout": False, "read_timeout": False, "status_code": 500}
+    assert outcome.error == {"class": "APIStatusError", "timeout": False, "read_timeout": False,
+                             "no_answer": True, "status_code": 500}
     assert outcome.usage == {"prompt_tokens": 900, "completion_tokens": 12}
