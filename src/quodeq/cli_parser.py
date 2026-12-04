@@ -78,6 +78,14 @@ def _add_evaluate_run_args(parser: argparse.ArgumentParser) -> None:
         "--incremental", action="store_true", dest="legacy_incremental",
         help=argparse.SUPPRESS,
     )
+    parser.add_argument(
+        "--research", action="store_true", dest="research",
+        help="For experiments: one run made the same way every time. Implies --clean-scan, "
+             "--require-complete and --exclusive, and no time limit unless --time-limit is given. "
+             "A cut-off answer is recorded as a failure for its files instead of being sent again, "
+             "and the run never stops after failures in a row. Cannot be combined with "
+             "--incremental or --diff-from.",
+    )
 
 
 def _add_evaluate_scope_args(parser: argparse.ArgumentParser) -> None:

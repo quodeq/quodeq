@@ -25,6 +25,7 @@ from quodeq.analysis.cache.local import default_cache_root
 from quodeq.analysis.dimension_aliases import expand_dimension_aliases
 from quodeq.analysis.dispatch_policy import DispatchPolicy, default_dispatch_policy
 from quodeq.analysis.runner import AnalysisOptions
+from quodeq.cli_research import run_profile
 from quodeq.config.analysis_env import (
     FAILURE_STREAK_THRESHOLD_DEFAULT, agent_failure_streak_limit, ai_seed, ai_temperature,
     default_max_duration, default_max_turns, failure_streak_override,
@@ -83,10 +84,13 @@ class _RunLimits:
     agent_failure_streak_limit: int
     default_max_turns: int
     default_max_duration: int
+    adaptive_retries: bool = True
+    stop_after_failures: bool = True
 
 
 def resolve_limits(args: argparse.Namespace, env: dict[str, str] | None = None) -> _RunLimits:
     environ = cli_environ(env)
+    profile = run_profile(args)
     return _RunLimits(
         max_turns=args.max_turns if args.max_turns is not None else cli_env_int(ENV_MAX_TURNS, None, env=env),
         max_duration=args.max_duration if args.max_duration is not None else cli_env_int(ENV_MAX_DURATION, None, env=env),
@@ -106,6 +110,8 @@ def resolve_limits(args: argparse.Namespace, env: dict[str, str] | None = None) 
         agent_failure_streak_limit=agent_failure_streak_limit(environ),
         default_max_turns=default_max_turns(environ),
         default_max_duration=default_max_duration(environ),
+        adaptive_retries=profile.adaptive_retries if profile else True,
+        stop_after_failures=profile.stop_after_failures if profile else True,
     )
 
 
@@ -144,6 +150,8 @@ def build_analysis_options(
         agent_failure_streak_limit=limits.agent_failure_streak_limit,
         default_max_turns=limits.default_max_turns,
         default_max_duration=limits.default_max_duration,
+        adaptive_retries=limits.adaptive_retries,
+        stop_after_failures=limits.stop_after_failures,
     )
 
 
