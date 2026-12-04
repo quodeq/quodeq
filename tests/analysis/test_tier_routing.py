@@ -29,6 +29,7 @@ class TestBuildRunConfigAiModel:
         args.no_verify = False
         args.pool_budget = None
         args.incremental = False
+        args.research = False  # a MagicMock attribute is truthy
         for k, v in overrides.items():
             setattr(args, k, v)
         return args
@@ -229,3 +230,22 @@ class TestCliRunSettingsReachTheDimensionConfig:
         )
         ac = self._dimension_config(tmp_path, explicit)
         assert (ac.max_turns, ac.max_duration) == (10, 300)
+
+
+class TestSingleAgentDimensionCap:
+    """The single-agent path caps a dimension at the default unless it has none (``--research``)."""
+
+    def _cap(self, tmp_path, **options) -> int | None:
+        config = RunConfig(src=tmp_path, language="python", options=AnalysisOptions(**options))
+        ctx = AnalysisContext(dimensions_data={}, date_str="2026-04-03", template="",
+                              subagent_template="", total=1)
+        with patch("quodeq.analysis._dimension_steps.run_analysis") as mock_run:
+            run_dimension_analysis(config, "security", "test prompt", 0, ctx)
+        return mock_run.call_args.kwargs["config"].max_duration
+
+    def test_the_default_cap_applies_to_a_normal_run(self, tmp_path):
+        assert self._cap(tmp_path) == 1800
+
+    def test_no_default_cap_means_no_cap_not_zero_seconds(self, tmp_path):
+        assert self._cap(tmp_path, default_max_duration=None) is None
+        assert self._cap(tmp_path, default_max_duration=None, max_duration=900) == 900

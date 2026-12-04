@@ -103,10 +103,31 @@ def test_a_flag_given_with_research_keeps_the_source_of_a_flag():
     assert (sources["exclusive"], sources["clean_scan"], sources["require_complete"]) == ("flag", "flag", "research")
 
 
+def test_research_has_no_dimension_cap_unless_max_duration_is_given(caplog):
+    env = {"QUODEQ_DEFAULT_MAX_DURATION": "60", "QUODEQ_MAX_DURATION": "60"}
+    limits = cli_evaluation.resolve_limits(_research(env=env), env=env)
+    assert (limits.max_duration, limits.default_max_duration) == (None, None)
+    assert "QUODEQ_MAX_DURATION, QUODEQ_DEFAULT_MAX_DURATION is ignored by --research" in caplog.text
+    assert cli_evaluation.resolve_limits(_research("--max-duration", "900"), env=env).max_duration == 900
+
+
+def test_a_normal_run_keeps_its_dimension_cap():
+    env = {"QUODEQ_DEFAULT_MAX_DURATION": "60", "QUODEQ_MAX_DURATION": "90"}
+    limits = cli_evaluation.resolve_limits(_parse(), env=env)
+    assert (limits.max_duration, limits.default_max_duration) == (90, 60)
+
+
+@pytest.mark.parametrize("argv, value, source", [([], None, "research"), (["--max-duration", "900"], 900, "flag")])
+def test_the_record_holds_the_dimension_cap_and_its_source(argv, value, source):
+    args = _research(*argv)
+    run, sources = run_settings(args, _config(args), provider="ollama", model="m", env={}, argv=[])
+    assert (run["max_duration_s"], sources["max_duration_s"]) == (value, source)
+
+
 def test_a_normal_record_has_no_research_keys():
     args = _parse()
     run, sources = run_settings(args, _config(args), provider="ollama", model="m", env={}, argv=[])
-    keys = {"research", "exclusive", "adaptive_retries", "stop_after_failures"}
+    keys = {"research", "exclusive", "adaptive_retries", "stop_after_failures", "max_duration_s"}
     assert not keys & set(run) and not keys & set(sources)
 
 
@@ -134,7 +155,7 @@ def test_a_research_dry_run_prints_the_profile(tmp_path, capsys, monkeypatch):
 
 def test_a_normal_dry_run_writes_no_new_key(tmp_path, capsys, monkeypatch):
     record = _dry_run_record(tmp_path, monkeypatch, capsys)
-    keys = {"research", "exclusive", "adaptive_retries", "stop_after_failures"}
+    keys = {"research", "exclusive", "adaptive_retries", "stop_after_failures", "max_duration_s"}
     assert not keys & set(record["run"]) and not keys & set(record["sources"])
 
 

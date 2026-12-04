@@ -3,7 +3,8 @@
 The profile (``core/run/research``) is applied to the parsed arguments
 before anything else looks at them, so the existing settings carry it:
 ``--clean-scan``, ``--require-complete``, ``--exclusive`` and the time limit
-(none, unless ``--time-limit`` was given). The two analysis switches it turns
+(none, unless ``--time-limit`` was given), and no cap on one dimension's
+time on the single-agent path unless ``--max-duration`` was given. The two analysis switches it turns
 off, adaptive retries and the stop after failures in a row, reach the
 analysis through the run config (``_cli_run_config``).
 
@@ -16,7 +17,7 @@ import argparse
 from collections.abc import Mapping
 from typing import Any
 
-from quodeq._cli_env import ENV_POOL_BUDGET, cli_environ
+from quodeq._cli_env import ENV_MAX_DURATION, ENV_POOL_BUDGET, cli_environ
 from quodeq.core.run.settings import SOURCE_FLAG
 from quodeq.core.run.research import RESEARCH_FLAG, ResearchProfile, research_conflict, research_profile
 from quodeq.shared.logging import log_warning
@@ -27,6 +28,8 @@ _FILLED_ATTR = "research_filled"
 # The on/off flags the profile turns on (parser dest, also the settings key).
 _PROFILE_FLAGS = ("clean_scan", "require_complete", "exclusive")
 _ENV_TIME_LIMITS = ("QUODEQ_TIME_LIMIT", ENV_POOL_BUDGET)
+_ENV_MAX_DURATIONS = (ENV_MAX_DURATION, "QUODEQ_DEFAULT_MAX_DURATION")
+MAX_DURATION_KEY = "max_duration_s"
 
 
 def is_research(args: argparse.Namespace) -> bool:
@@ -47,6 +50,13 @@ def _fill(args: argparse.Namespace, dest: str, value: object, filled: list[str],
         filled.append(key)
 
 
+def _warn_ignored(env: Mapping[str, str] | None, names: tuple[str, ...], why: str) -> None:
+    """Warn that the variables among *names* that are set do not apply to a research run."""
+    ignored = [name for name in names if cli_environ(env).get(name) is not None]
+    if ignored:
+        log_warning(f"{', '.join(ignored)} is ignored by {RESEARCH_FLAG}: {why}")
+
+
 def apply_research_profile(args: argparse.Namespace, env: Mapping[str, str] | None = None) -> str | None:
     """Resolve ``--research`` onto *args*; the error message when it cannot be, else None.
 
@@ -62,14 +72,13 @@ def apply_research_profile(args: argparse.Namespace, env: Mapping[str, str] | No
     for dest in _PROFILE_FLAGS:
         _fill(args, dest, getattr(profile, dest), filled, dest)
     if getattr(args, "pool_budget", None) is None:
-        ignored = [name for name in _ENV_TIME_LIMITS if cli_environ(env).get(name) is not None]
-        if ignored:
-            log_warning(
-                f"{', '.join(ignored)} is ignored by {RESEARCH_FLAG}: a research run has no time "
-                "limit unless --time-limit is given."
-            )
+        _warn_ignored(env, _ENV_TIME_LIMITS, "a research run has no time limit unless --time-limit is given.")
         args.pool_budget = profile.time_limit_s
         filled.append("time_limit_s")
+    if getattr(args, "max_duration", None) is None:
+        _warn_ignored(env, _ENV_MAX_DURATIONS,
+                      "a research run has no cap on a dimension's time unless --max-duration is given.")
+        filled.append(MAX_DURATION_KEY)
     setattr(args, _FILLED_ATTR, tuple(filled))
     return None
 
@@ -90,9 +99,11 @@ def research_settings(
         "exclusive": queued and bool(getattr(args, "exclusive", False)),
         "adaptive_retries": adaptive_retries,
         "stop_after_failures": stop_after_failures,
+        # The single-agent cap on one dimension's seconds; None: no cap.
+        MAX_DURATION_KEY: getattr(args, "max_duration", None),
     }
     filled = getattr(args, _FILLED_ATTR, ())
     # A flag the user gave keeps the source a flag has; what the profile set is ``research``.
-    sources = {key: SOURCE_FLAG for key in _PROFILE_FLAGS if key not in filled}
+    sources = {key: SOURCE_FLAG for key in (*_PROFILE_FLAGS, MAX_DURATION_KEY) if key not in filled}
     sources.update({key: SOURCE_RESEARCH for key in (*filled, "adaptive_retries", "stop_after_failures")})
     return run, sources

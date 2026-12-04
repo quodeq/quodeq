@@ -81,7 +81,8 @@ def _add_evaluate_run_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--research", action="store_true", dest="research",
         help="For experiments: one run made the same way every time. Implies --clean-scan, "
-             "--require-complete and --exclusive, and no time limit unless --time-limit is given. "
+             "--require-complete and --exclusive, no time limit unless --time-limit is given, and no "
+             "cap on a dimension's time unless --max-duration is given. "
              "A cut-off answer is recorded as a failure for its files instead of being sent again, "
              "and files failing in a row never stop it (a model server that dies still does). On "
              "Ollama, llama.cpp or oMLX it does not start unless the server reports the identity of "
