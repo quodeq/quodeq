@@ -4,7 +4,7 @@ Downloads the new release DMG, verifies it (notarization via spctl, signature
 and pinned Team ID via codesign, version via Info.plist), stages a copy next to
 the installed bundle, swaps it in with atomic renames, and relaunches.
 
-Dormant until EXPECTED_TEAM_ID is set: describe() reports unsupported and the
+Dormant while EXPECTED_TEAM_ID is empty: describe() reports unsupported and the
 UI keeps the plain download link. Only ever replaces the .app bundle; never
 touches ~/.quodeq (shared with wheel installs and QuodeqBar).
 """
@@ -30,10 +30,11 @@ from quodeq.shared.fault_isolation import run_isolated
 
 _logger = logging.getLogger(__name__)
 
-# Apple Developer Team ID that release DMGs are signed with. Filled in once
-# the Apple Developer enrollment completes; empty means self-update stays
+# Apple Developer Team ID that release DMGs are signed with (the Developer ID
+# Application certificate of the release workflow). An update whose app is
+# signed by any other team is refused. Empty would mean self-update stays
 # dormant and the update banner falls back to the manual download link.
-EXPECTED_TEAM_ID: str = ""
+EXPECTED_TEAM_ID: str = "GYQ5CD396B"
 
 _HDIUTIL = "hdiutil"  # macOS disk-image CLI to mount/unmount the downloaded update
 
