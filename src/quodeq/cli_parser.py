@@ -84,7 +84,8 @@ def _add_evaluate_run_args(parser: argparse.ArgumentParser) -> None:
              "--require-complete and --exclusive, and no time limit unless --time-limit is given. "
              "A cut-off answer is recorded as a failure for its files instead of being sent again, "
              "and files failing in a row never stop it. It stops early only when the model server does "
-             "not answer: QUODEQ_FAILURE_STREAK files in a row with no answer and nothing analysed yet. On "
+             "not answer: QUODEQ_FAILURE_STREAK files in a row with no answer and nothing analysed yet "
+             "(API providers only, not the CLI agents). On "
              "Ollama, llama.cpp or oMLX it does not start unless the server reports the identity of "
              "every model the run calls. Cannot be combined with "
              "--incremental or --diff-from.",
