@@ -83,8 +83,9 @@ def _add_evaluate_run_args(parser: argparse.ArgumentParser) -> None:
         help="For experiments: one run made the same way every time. Implies --clean-scan, "
              "--require-complete and --exclusive, and no time limit unless --time-limit is given. "
              "A cut-off answer is recorded as a failure for its files instead of being sent again, "
-             "and the run never stops after failures in a row. On a local model server it does not "
-             "start unless the server reports the model's identity. Cannot be combined with "
+             "and files failing in a row never stop it (a model server that dies still does). On "
+             "Ollama, llama.cpp or oMLX it does not start unless the server reports the identity of "
+             "every model the run calls. Cannot be combined with "
              "--incremental or --diff-from.",
     )
 
