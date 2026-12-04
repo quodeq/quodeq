@@ -97,6 +97,12 @@ def test_exclusive_is_recorded_only_where_the_run_gets_a_server_to_itself(provid
     assert (run["exclusive"], sources["exclusive"]) == (exclusive, "research")
 
 
+def test_a_flag_given_with_research_keeps_the_source_of_a_flag():
+    args = _research("--exclusive", "--clean-scan")
+    _run, sources = run_settings(args, _config(args), provider="ollama", model="m", env={}, argv=[])
+    assert (sources["exclusive"], sources["clean_scan"], sources["require_complete"]) == ("flag", "flag", "research")
+
+
 def test_a_normal_record_has_no_research_keys():
     args = _parse()
     run, sources = run_settings(args, _config(args), provider="ollama", model="m", env={}, argv=[])
