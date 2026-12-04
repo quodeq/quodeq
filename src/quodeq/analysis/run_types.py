@@ -97,8 +97,9 @@ class AnalysisOptions:
     # re-sent in smaller pieces or with thinking allowed, and no model's
     # thinking is switched on part way through the run.
     adaptive_retries: bool = True
-    # False: files failing in a row never stop a dimension (the breaker set
-    # by ``failure_streak_threshold`` is off); every file is tried.
+    # False: files failing in a row never stop a dimension once a file of the
+    # run was analysed; every file is tried. While nothing has succeeded the
+    # breaker still stops the run (a dead server; ``cache.failure_breaker``).
     stop_after_failures: bool = True
     # Single-agent dimension ceilings when ``max_turns``/``max_duration`` are
     # unset (QUODEQ_DEFAULT_MAX_TURNS/DURATION, resolved by the CLI). Pool

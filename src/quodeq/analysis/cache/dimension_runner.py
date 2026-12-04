@@ -51,8 +51,8 @@ from quodeq.analysis.cache._persist_watcher import (
     PERSIST_INTERVAL_S,
     make_persist_fn,
     periodic_persist,
-    resolve_failure_streak_threshold,
 )
+from quodeq.analysis.cache.failure_breaker import build_failure_breaker
 from quodeq.analysis.cache._replay import (
     compute_files_read,
     emit_cached_findings,  # noqa: F401 -- re-export
@@ -171,11 +171,7 @@ def _start_watchers(
     if not cctx.jsonl.exists():
         cctx.jsonl.touch()
 
-    breaker = FailureStreakWatcher(
-        cctx.jsonl,
-        # The CLI already folded QUODEQ_FAILURE_STREAK into the options.
-        threshold=resolve_failure_streak_threshold(config.options),
-    )
+    breaker = build_failure_breaker(config, dim_id, cctx.jsonl)
     breaker.start()
     return stop_event, watcher, breaker
 

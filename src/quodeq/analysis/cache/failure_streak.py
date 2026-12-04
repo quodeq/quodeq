@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -59,11 +60,26 @@ class TripEvent:
 
 
 class FailureStreakWatcher:
-    """Background watcher that trips cancellation on N consecutive errors."""
+    """Background watcher that trips cancellation on N consecutive errors.
 
-    def __init__(self, jsonl_path: Path, *, threshold: int):
+    With *before_success_only* it trips only while nothing has succeeded:
+    no ``ok`` marker in this dimension and *prior_success* (the run's earlier
+    dimensions) False. Once one file succeeds it never trips, so it stops a
+    run on a dead model server and never cuts a healthy run's hard files.
+    *on_trip* is told about the trip (from the watcher thread).
+    """
+
+    def __init__(
+        self, jsonl_path: Path, *, threshold: int, before_success_only: bool = False,
+        prior_success: Callable[[], bool] | None = None,
+        on_trip: Callable[[TripEvent], None] | None = None,
+    ):
         self._jsonl_path = jsonl_path
         self._threshold = threshold
+        self._before_success_only = before_success_only
+        self._prior_success = prior_success
+        self._on_trip = on_trip
+        self._seen_ok = False
         self._stop = threading.Event()
         self._tripped = threading.Event()
         self._thread: threading.Thread | None = None
@@ -127,6 +143,8 @@ class FailureStreakWatcher:
         """
         if streak < self._threshold or self.trip_event is not None:
             return False
+        if self._before_success_only and self._succeeded():
+            return False
         if not cancellation.is_cancelled():
             event = TripEvent(streak=streak, recent=list(recent[-self._threshold:]))
             self.trip_event = event
@@ -137,8 +155,14 @@ class FailureStreakWatcher:
             # Named, so the dim runner can tell this cancel from a signal or a
             # provider-fatal one and release it once the dimension drains.
             cancellation.request_cancel(reason=REASON_CIRCUIT_BREAKER)
+            if self._on_trip is not None:
+                self._on_trip(event)
         self._tripped.set()
         return True
+
+    def _succeeded(self) -> bool:
+        """True once a file of this run was analysed: here, or in an earlier dimension."""
+        return self._seen_ok or (self._prior_success is not None and self._prior_success())
 
     def _scan_once(
         self, offset: int, streak: int, recent: list[FileError],
@@ -165,6 +189,7 @@ class FailureStreakWatcher:
                 continue
             status = entry.get("status")
             if status == FileDoneStatus.OK:
+                self._seen_ok = True
                 streak = 0
                 recent = []
             elif status == FileDoneStatus.ERROR:
