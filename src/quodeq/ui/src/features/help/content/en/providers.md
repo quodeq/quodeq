@@ -107,7 +107,7 @@ Points quodeq at a llama-server instance you run yourself. It serves one GGUF mo
 
 ### Thinking and temperature on a local server
 
-The Ollama, omlx and llama.cpp tabs each have an **Effort** and a **Temperature** row under the model. **Effort** sets how much the model thinks about each file, and **Default** starts with thinking off. Thinking improves detection considerably, mainly by raising fewer false alarms, but an evaluation takes from about twice to ten times as long, depending on the model. **Temperature** sets how much the answers vary; left empty it uses the default, 0.1. A change to either analyses every file again on the next run. See the **Settings** help section for the details.
+The Ollama, omlx and llama.cpp tabs each have a **Temperature** row under the model and, when the selected model can think, an **Effort** row. **Effort** sets how much the model thinks about each file, and **Default** starts with thinking off. Thinking improves detection considerably, mainly by raising fewer false alarms, but an evaluation takes from about twice to ten times as long, depending on the model. **Temperature** sets how much the answers vary; left empty it uses the default, 0.1. A change to either analyses every file again on the next run. See the **Settings** help section for the details.
 
 ### Without the dashboard
 
