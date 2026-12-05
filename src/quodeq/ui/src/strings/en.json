@@ -1534,7 +1534,7 @@
   "settings.effortHelpAria": "Effort help",
   "settings.effortHigh": "High",
   "settings.effortHint": "Higher effort finds more but runs slower and uses more of your plan or credits. Results are cached per effort, so after a change the next evaluation analyses every file again.",
-  "settings.effortHintLocal": "Thinking changes how long each file takes and what the model reports, and some models only answer reliably with it on. A level you pick, Off included, is sent with every call and never changed during the run. Results are cached per effort, so after a change the next evaluation analyses every file again.",
+  "settings.effortHintLocal": "Thinking improves detection considerably, above all by raising fewer false alarms, but an evaluation takes considerably longer: from about twice to ten times as long in our measurements, depending on the model. Some models only answer reliably with it on. A level you pick, Off included, is sent with every call and never changed during the run. Results are cached per effort, so after a change the next evaluation analyses every file again.",
   "settings.effortLow": "Low",
   "settings.effortMax": "Max",
   "settings.effortMedium": "Medium",
