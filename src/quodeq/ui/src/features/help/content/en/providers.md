@@ -105,6 +105,10 @@ Points quodeq at a llama-server instance you run yourself. It serves one GGUF mo
 2. In **Settings**, *llama.cpp*, the loaded model appears automatically. To switch models, restart llama-server with a different GGUF.
 3. Beside **Max parallel agents**, run the auto-detect, which tests the server and recommends a sub-agent count.
 
+### Thinking and temperature on a local server
+
+The Ollama, omlx and llama.cpp tabs each have an **Effort** and a **Temperature** row under the model. **Effort** sets how much the model thinks about each file, and **Default** starts with thinking off. Thinking improves detection considerably, mainly by raising fewer false alarms, but an evaluation takes from about twice to ten times as long, depending on the model. **Temperature** sets how much the answers vary; left empty it uses the default, 0.1. A change to either analyses every file again on the next run. See the **Settings** help section for the details.
+
 ### Without the dashboard
 
 A headless run (`quodeq evaluate`, CI) takes the provider and model from the environment instead of Settings. See *Command Line* and *Connect to CI*.

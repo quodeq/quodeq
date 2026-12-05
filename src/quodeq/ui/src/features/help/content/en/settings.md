@@ -13,6 +13,8 @@ Which AI reads your code, how long it may take, and how findings become grades.
 - **Evaluation time limit** stops a run after that long. Whatever finished in time is scored, and the next run continues from there.
 - **Max parallel agents** is how many subagents work side by side, from 1 to 10; local servers can measure what your hardware can serve.
 - **Effort**, right under the model for Claude Code, Codex and Antigravity, is how hard the model thinks about each file. It offers the levels the chosen model takes; **Default** leaves it to the CLI, and a change re-analyses every file on the next run.
+- **Effort**, on a local model server, is how much the model thinks about each file, at the levels the selected model offers; some models have only **On** and **Off**. **Default** starts with thinking off and turns it on only for a model whose answers come back cut off. Thinking improves detection considerably, above all by raising fewer false alarms, but an evaluation takes considerably longer: from about twice to ten times as long in our measurements, depending on the model.
+- **Temperature**, on a local model server, is how much the model's answers vary: a number from 0 to 2 with at most two decimals. Left empty it uses the default, 0.1. Two runs can still differ, even at 0. Results are cached per effort and per temperature, so after a change to either the next evaluation analyses every file again.
 - **Command**, on a CLI provider, is the command that launches the CLI, checked as you leave the field.
 
 The *Results* section under the model:
